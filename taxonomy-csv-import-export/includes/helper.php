@@ -91,7 +91,7 @@ class Helper {
 			return $processed;
         }
 
-        set_time_limit(0);// phpcs:ignore WordPress.PHP.TimeLimit -- Large imports may require more time.
+        set_time_limit(0);// phpcs:ignore WordPress.PHP.TimeLimit, Squiz.PHP.DiscouragedFunctions.Discouraged -- Large imports may require more time.
 
         $handle = fopen( $file, 'r' );// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen
         if ( ! $handle ) {
@@ -241,7 +241,7 @@ class Helper {
 	/** Collect the same account fields for every download format. */
 	public static function user_export_rows( $selected_roles = [] ): array {
 
-        set_time_limit(0);// phpcs:ignore WordPress.PHP.TimeLimit -- Large exports may require more time.
+        set_time_limit(0);// phpcs:ignore WordPress.PHP.TimeLimit, Squiz.PHP.DiscouragedFunctions.Discouraged -- Large exports may require more time.
 
         $args = [
             'number' => -1,

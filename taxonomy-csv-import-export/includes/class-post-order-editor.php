@@ -69,7 +69,7 @@ final class PostOrderEditor {
 				'post_status'    => array( 'publish', 'future', 'draft', 'pending', 'private' ),
 				'posts_per_page' => -1,
 				'fields'         => 'ids',
-				'post__not_in'   => $req['post_id'] ? array( $req['post_id'] ) : array(),
+				'post__not_in'   => $req['post_id'] ? array( $req['post_id'] ) : array(), // phpcs:ignore WordPressVIPMinimum.Performance.WPQueryParams.PostNotIn_post__not_in -- Excludes the one post being edited.
 				'tax_query'      => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_tax_query
 					array(
 						'taxonomy'         => $taxonomy,

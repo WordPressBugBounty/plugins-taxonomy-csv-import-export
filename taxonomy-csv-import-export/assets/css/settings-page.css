@@ -1,0 +1,63 @@
+/* Feature settings: one card, settings grouped by category. Each group has its own colour. */
+.taxocsie-settings { --ts-accent: #4b53bc; --ts-tint: #eef0ff; overflow: hidden; margin: 0; border: 1px solid #dbe3ec; border-radius: 14px; background: #fff; box-shadow: 0 8px 24px rgba(24, 39, 75, .04); }
+
+.taxocsie-settings__header { display: flex; align-items: center; gap: 14px; margin: 0; padding: 18px 24px; border-bottom: 1px solid #e8edf3; background: #f8faff; }
+.taxocsie-settings__header-icon.dashicons { display: inline-flex; flex: 0 0 40px; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 11px; background: #eef0ff; color: #4b53bc; font-size: 20px; }
+.taxocsie-settings__header h2 { margin: 0 0 2px; color: #0f172a; font-size: 16px; font-weight: 700; line-height: 1.3; }
+.taxocsie-settings__header p { margin: 0; color: #64748b; font-size: 13px; }
+.taxocsie-settings .notice { margin: 16px 24px 0; border-radius: 8px; }
+
+.taxocsie-settings__form { padding: 8px 24px 24px; }
+.taxocsie-settings__grid { display: block; }
+
+/* A group: coloured accent bar, tinted heading, rows below. */
+.taxocsie-settings-card { margin: 20px 0 0; overflow: hidden; border: 1px solid color-mix(in srgb, var(--ts-accent) 22%, #fff); border-left: 4px solid var(--ts-accent); border-radius: 10px; background: #fff; }
+.taxocsie-settings-card__head { display: flex; align-items: flex-start; gap: 12px; padding: 14px 18px; background: var(--ts-tint); }
+.taxocsie-settings-card__icon { display: inline-flex; flex: 0 0 34px; align-items: center; justify-content: center; width: 34px; height: 34px; border-radius: 9px; background: #fff; color: var(--ts-accent); }
+.taxocsie-settings-card__icon .dashicons { width: 18px; height: 18px; font-size: 18px; }
+.taxocsie-settings-card__heading { min-width: 0; }
+.taxocsie-settings-card__heading h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 2px; color: var(--ts-accent); font-size: 15px; font-weight: 700; line-height: 1.35; }
+.taxocsie-settings-card__heading p { margin: 0; color: #475569; font-size: 13px; line-height: 1.5; }
+.taxocsie-settings-pro { padding: 2px 8px; border-radius: 99px; background: #fff; color: var(--ts-accent); font-size: 10px; font-weight: 700; letter-spacing: .04em; }
+
+/* One colour per group. */
+#taxocsie_import_safety   { --ts-accent: #4b53bc; --ts-tint: #eef0ff; }
+#taxocsie_admin_interface { --ts-accent: #0f766e; --ts-tint: #e7f6f3; }
+#taxocsie_term_links      { --ts-accent: #b45309; --ts-tint: #fff4e2; }
+#taxocsie_remote_sync     { --ts-accent: #be185d; --ts-tint: #fdeaf3; }
+
+/* Rows: label on the left, control on the right. */
+.taxocsie-settings-card__body { padding: 4px 18px; }
+.taxocsie-settings-row { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 8px 20px; align-items: start; padding: 16px 0; border-bottom: 1px solid #eef2f7; }
+.taxocsie-settings-row:last-child { border-bottom: 0; }
+.taxocsie-settings-row__title { margin: 0; padding-top: 6px; }
+.taxocsie-settings-row__title label,
+.taxocsie-settings-row__title span { color: #1e293b; font-size: 13px; font-weight: 600; }
+.taxocsie-settings-row__control .description { margin: 6px 0 0; color: #64748b; font-size: 12px; line-height: 1.5; }
+
+/* Plain number field with its unit beside it. */
+.taxocsie-input-group { display: inline-flex; align-items: center; gap: 8px; }
+.taxocsie-settings .taxocsie-input-group input[type="number"] { width: 90px; min-height: 38px; margin: 0; padding: 0 10px; border: 1px solid #cbd5e1; border-radius: 6px; background: #fff; box-shadow: none; font-size: 14px; }
+.taxocsie-settings .taxocsie-input-group input[type="number"]:focus { border-color: var(--ts-accent); box-shadow: 0 0 0 1px var(--ts-accent); outline: 0; }
+.taxocsie-input-group__unit { color: #475569; font-size: 13px; }
+
+/* Ordinary checkbox with its text beside it. */
+.taxocsie-switch { display: inline-flex; flex-direction: row-reverse; align-items: center; justify-content: flex-end; gap: 8px; margin: 0; padding-top: 6px; cursor: pointer; }
+.taxocsie-switch__text { color: #334155; font-size: 13px; line-height: 1.5; }
+.taxocsie-switch__track { display: none; }
+.taxocsie-settings .taxocsie-switch__input { position: static; flex: 0 0 auto; width: 16px; height: 16px; margin: 0; clip: auto; accent-color: var(--ts-accent); }
+.taxocsie-settings .taxocsie-switch__input:focus-visible { outline: 2px solid var(--ts-accent); outline-offset: 2px; }
+
+.taxocsie-settings__footer { display: flex; margin: 20px 0 0; }
+.taxocsie-settings .taxocsie-settings__footer .button-primary { min-height: 40px; padding: 0 20px; border-color: #4b53bc; border-radius: 8px; background: #4b53bc; font-weight: 600; }
+.taxocsie-settings .taxocsie-settings__footer .button-primary:hover,
+.taxocsie-settings .taxocsie-settings__footer .button-primary:focus { border-color: #3d44a3; background: #3d44a3; }
+
+@media (max-width: 782px) {
+	.taxocsie-settings__form { padding: 4px 14px 18px; }
+	.taxocsie-settings__header { padding: 16px 18px; }
+	.taxocsie-settings .notice { margin: 14px 14px 0; }
+	.taxocsie-settings-row { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+	.taxocsie-settings-row__title { padding-top: 0; }
+	.taxocsie-settings .taxocsie-settings__footer .button-primary { width: 100%; }
+}

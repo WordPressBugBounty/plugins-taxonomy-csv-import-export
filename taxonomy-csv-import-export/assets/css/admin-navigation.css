@@ -7,7 +7,7 @@
     min-height: 64px;
     box-sizing: border-box;
     margin-left: -20px;
-    padding: 8px 132px 8px 64px;
+    padding: 8px 180px 8px 64px;
     border-bottom: 1px solid #e1e6ef;
     background: #fff;
 }
@@ -33,10 +33,17 @@
     font-size: 21px;
 }
 
-.taxocsie-admin-navigation__help {
+.taxocsie-admin-navigation__tools {
     position: absolute;
     top: 50%;
     right: 24px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    transform: translateY(-50%);
+}
+
+.taxocsie-admin-navigation__help {
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -53,7 +60,6 @@
     line-height: 1;
     text-decoration: none;
     white-space: nowrap;
-    transform: translateY(-50%);
 }
 
 .taxocsie-admin-navigation__help .dashicons {
@@ -248,6 +254,123 @@
     border-color: #7164e6;
 }
 
+/* =============================================
+   Locked topbar
+   The topbar must look identical on every plugin page. These rules pin its
+   metrics and typography so no page stylesheet, WordPress core rule or other
+   plugin can change its size, spacing or alignment. Keep page-specific
+   styling out of the topbar; change it here for all pages at once.
+   ============================================= */
+body.taxocsie-admin-page:not(.taxocsie-embedded-admin) .taxocsie-admin-navigation {
+    display: flex;
+    box-sizing: border-box;
+    width: auto;
+    min-height: 64px;
+    margin-top: 0;
+    margin-right: 0;
+    margin-bottom: 0;
+    margin-left: -20px;
+    padding-top: 8px;
+    padding-right: 180px;
+    padding-bottom: 8px;
+    padding-left: 64px;
+    border-top: 0;
+    border-right: 0;
+    border-left: 0;
+    border-radius: 0;
+    background-color: #fff;
+    box-shadow: none;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen-Sans, Ubuntu, Cantarell, "Helvetica Neue", sans-serif;
+    font-size: 14px;
+    font-style: normal;
+    font-weight: 400;
+    letter-spacing: normal;
+    line-height: 1.3;
+    text-align: left;
+    text-transform: none;
+}
+
+body.taxocsie-admin-page:not(.taxocsie-embedded-admin) .taxocsie-admin-navigation *,
+body.taxocsie-admin-page:not(.taxocsie-embedded-admin) .taxocsie-admin-navigation *::before,
+body.taxocsie-admin-page:not(.taxocsie-embedded-admin) .taxocsie-admin-navigation *::after {
+    box-sizing: border-box;
+    letter-spacing: normal;
+    text-transform: none;
+}
+
+body.taxocsie-admin-page .taxocsie-admin-navigation__tab,
+body.taxocsie-admin-page .taxocsie-admin-navigation__help,
+body.taxocsie-admin-page .taxocsie-admin-navigation .taxocsie-gs__trigger {
+    min-height: 42px;
+    margin: 0;
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    box-shadow: none;
+}
+
+body.taxocsie-admin-page .taxocsie-admin-navigation__tab {
+    padding: 0 14px;
+}
+
+body.taxocsie-admin-page .taxocsie-admin-navigation__link {
+    margin: 0;
+    padding: 10px 12px;
+    font-family: inherit;
+    font-size: 13px;
+}
+
+/* Auto Tagging children: keep the indent and the tree line from the base rules. */
+body.taxocsie-admin-page .taxocsie-admin-navigation__subgroup > .taxocsie-admin-navigation__link {
+    padding: 8px 12px 8px 38px;
+    font-size: 12px;
+}
+
+/* Sticky: the topbar stays under the WordPress admin bar while the page scrolls beneath it. */
+body.taxocsie-admin-page:not(.taxocsie-embedded-admin) .taxocsie-admin-navigation {
+    position: sticky;
+    top: var(--wp-admin--admin-bar--height, 32px);
+    z-index: 999;
+}
+
+@media screen and (max-width: 782px) {
+    body.taxocsie-admin-page:not(.taxocsie-embedded-admin) .taxocsie-admin-navigation {
+        top: var(--wp-admin--admin-bar--height, 46px);
+    }
+}
+
+/* Below 600px WordPress lets the admin bar scroll away, so the topbar sticks to the top. */
+@media screen and (max-width: 600px) {
+    body.taxocsie-admin-page:not(.taxocsie-embedded-admin) .taxocsie-admin-navigation {
+        top: 0;
+    }
+}
+
+@media (max-width: 1100px) {
+    body.taxocsie-admin-page:not(.taxocsie-embedded-admin) .taxocsie-admin-navigation {
+        padding-left: 24px;
+    }
+}
+
+@media (max-width: 782px) {
+    body.taxocsie-admin-page:not(.taxocsie-embedded-admin) .taxocsie-admin-navigation {
+        margin-left: -10px;
+        padding: 8px 10px;
+    }
+
+    body.taxocsie-admin-page .taxocsie-admin-navigation__tab {
+        min-height: 38px;
+        padding: 0 9px;
+        font-size: 13px;
+    }
+
+    body.taxocsie-admin-page .taxocsie-admin-navigation__help,
+    body.taxocsie-admin-page .taxocsie-admin-navigation .taxocsie-gs__trigger {
+        min-height: 38px;
+        padding: 0 12px;
+    }
+}
+
 /* Freemius fixes this notice to the viewport, which covers our top navigation. */
 body.taxocsie-account-admin-page .fs-secure-notice {
     position: static;
@@ -401,13 +524,16 @@ body.taxocsie-embedded-admin.taxocsie-create-admin-page .taxocsie-create-page {
         padding: 8px 10px;
     }
 
-    .taxocsie-admin-navigation__help {
+    .taxocsie-admin-navigation__tools {
         position: static;
         align-self: flex-end;
+        transform: none;
+    }
+
+    .taxocsie-admin-navigation__help,
+    .taxocsie-gs__trigger {
         min-height: 38px;
         padding: 0 12px;
-        order: -1;
-        transform: none;
     }
 
     .taxocsie-admin-navigation__tabs {

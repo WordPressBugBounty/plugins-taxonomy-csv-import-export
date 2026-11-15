@@ -82,6 +82,13 @@
         syncActive();
     };
 
+    // Same entries as the All Terms dropdown in the page header. The list page stays the parent link.
+    addGroup(
+        ['taxonomy-csv-import-export-all-terms', 'taxonomy-csv-import-export-create', 'taxonomy-csv-import-export-demo'],
+        labels.allTerms || 'All Terms',
+        {},
+        true
+    );
     addGroup(
         ['taxonomy-csv-import-export-auto-tagging', 'taxonomy-csv-import-export-auto-tagging-ai'],
         labels.title || 'Auto Tagging',

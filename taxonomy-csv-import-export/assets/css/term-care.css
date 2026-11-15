@@ -100,6 +100,158 @@
 	margin: 18px 0;
 }
 
+/* Delete impact review and recent deletions (All Terms page). */
+.taxocsie-delete-review > h1 {
+	font-size: 24px;
+	font-weight: 650;
+	line-height: 1.3;
+	margin: 0 0 8px;
+}
+
+.taxocsie-delete-review__card {
+	background: #fff;
+	border: 1px solid #dbe3ef;
+	border-radius: 12px;
+	box-shadow: 0 8px 24px rgba(24, 39, 75, .04);
+	margin-top: 18px;
+	padding: 18px;
+}
+
+.taxocsie-delete-review__card h2 {
+	align-items: center;
+	display: flex;
+	flex-wrap: wrap;
+	font-size: 18px;
+	gap: 10px;
+	margin: 0 0 12px;
+	padding: 0;
+}
+
+.taxocsie-delete-review__facts {
+	list-style: disc;
+	margin: 0 0 0 20px;
+}
+
+.taxocsie-delete-review__facts li {
+	line-height: 1.6;
+	margin-bottom: 6px;
+}
+
+.taxocsie-delete-review__facts ul {
+	list-style: circle;
+	margin: 4px 0 0 20px;
+}
+
+.taxocsie-delete-review__facts code {
+	word-break: break-all;
+}
+
+.taxocsie-delete-review__sample {
+	margin-top: 10px;
+}
+
+.taxocsie-delete-review__sample summary {
+	cursor: pointer;
+	font-weight: 600;
+}
+
+.taxocsie-delete-review__sample ul {
+	margin: 8px 0 0 20px;
+}
+
+.taxocsie-delete-review__total,
+.taxocsie-delete-review__form {
+	margin-top: 18px;
+}
+
+.taxocsie-delete-review__form label {
+	font-weight: 600;
+	margin-right: 8px;
+}
+
+.taxocsie-delete-review .taxocsie-delete-review__confirm.button-primary {
+	background: #b42318;
+	border-color: #b42318;
+}
+
+.taxocsie-delete-review .taxocsie-delete-review__confirm.button-primary:hover,
+.taxocsie-delete-review .taxocsie-delete-review__confirm.button-primary:focus {
+	background: #a11d14;
+	border-color: #a11d14;
+}
+
+.taxocsie-audit {
+	margin-top: 28px;
+}
+
+.taxocsie-audit h2 {
+	font-size: 18px;
+	margin: 0 0 6px;
+}
+
+.taxocsie-audit .widefat {
+	border-color: #dbe3ef;
+	border-radius: 8px;
+	box-shadow: none;
+}
+
+.taxocsie-audit .widefat td,
+.taxocsie-audit .widefat th {
+	padding: 12px;
+	vertical-align: top;
+}
+
+.taxocsie-audit details p {
+	margin: 6px 0 0;
+	max-width: 420px;
+	word-break: break-word;
+}
+
+.taxocsie-audit__scroll {
+	overflow-x: auto;
+}
+
+.taxocsie-audit code {
+	overflow-wrap: anywhere;
+	word-break: break-all;
+}
+
+@media (max-width: 782px) {
+	/* On a phone each history entry becomes a small card, so long URLs get the full width. */
+	.taxocsie-audit .widefat,
+	.taxocsie-audit .widefat tbody,
+	.taxocsie-audit .widefat tr,
+	.taxocsie-audit .widefat td {
+		display: block;
+		width: 100%;
+	}
+
+	.taxocsie-audit .widefat thead {
+		display: none;
+	}
+
+	.taxocsie-audit .widefat tr {
+		border-bottom: 1px solid #dbe3ef;
+		padding: 8px 0;
+	}
+
+	.taxocsie-audit .widefat td {
+		box-sizing: border-box;
+		overflow-wrap: anywhere;
+		padding: 4px 12px;
+	}
+
+	.taxocsie-audit .widefat td::before {
+		color: #52617a;
+		content: attr(data-label);
+		display: block;
+		font-size: 12px;
+		font-weight: 600;
+		letter-spacing: .02em;
+		text-transform: uppercase;
+	}
+}
+
 @media (max-width: 782px) {
 	.taxocsie-unused-page,
 	.taxocsie-redirect-page {
@@ -111,4 +263,9 @@
 		display: block;
 		overflow-x: auto;
 	}
+}
+
+/* Tables on the History, Quality Audit, Site Compare and Multilingual QA pages reuse the card layout above. */
+.taxocsie-audit--flush {
+	margin-top: 12px;
 }

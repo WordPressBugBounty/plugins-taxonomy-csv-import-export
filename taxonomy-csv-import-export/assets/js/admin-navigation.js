@@ -82,9 +82,8 @@
         if (sidebar) {
             sidebar.querySelectorAll('.wp-submenu li.current, .wp-submenu a.current').forEach((item) => item.classList.remove('current'));
             sidebar.querySelectorAll('.wp-submenu a[aria-current="page"]').forEach((item) => item.removeAttribute('aria-current'));
-            const sidebarPage = page === 'taxonomy-csv-import-export-create'
-                ? 'taxonomy-csv-import-export-all-terms'
-                : page;
+            // Every page, including Create Term, has its own sidebar entry.
+            const sidebarPage = page;
             const sidebarLink = Array.from(sidebar.querySelectorAll('.wp-submenu a[href]:not(.taxocsie-sidebar-menu-group__parent-link)'))
                 .find((link) => new URL(link.href, window.location.href).searchParams.get('page') === sidebarPage);
             if (sidebarLink) {

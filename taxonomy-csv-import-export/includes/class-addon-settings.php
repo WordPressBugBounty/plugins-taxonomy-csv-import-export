@@ -18,12 +18,15 @@ final class AddonSettings {
 			'woocommerce'     => 'dynamic_term_meta',
 			'post_order'      => 'post_ordering',
 			'bulk_assign'     => 'bulk_term_assign',
+			'quality_audit'   => 'quality_audit_rules',
+			'site_compare'    => 'site_compare',
+			'multilingual_qa' => 'multilingual_qa',
 		);
 	}
 
 	/** Add-ons anyone can switch on; only some of their parts (like drag and drop) need Pro. */
 	public static function is_free( string $key ): bool {
-		return 'post_order' === $key;
+		return in_array( $key, array( 'post_order', 'quality_audit' ), true );
 	}
 
 	public static function is_supported( string $key ): bool {
@@ -31,7 +34,7 @@ final class AddonSettings {
 	}
 
 	/** Add-ons that stay off, with no menu or settings, until someone turns them on. */
-	private const OFF_BY_DEFAULT = array( 'acf', 'post_order', 'bulk_assign' );
+	private const OFF_BY_DEFAULT = array( 'acf', 'post_order', 'bulk_assign', 'quality_audit', 'site_compare', 'multilingual_qa' );
 
 	/** Older add-ons keep their current state; the newer ones start off. */
 	public static function is_enabled( string $key ): bool {

@@ -30,6 +30,7 @@ class Admin
 		add_action('wp_ajax_taxocsie_ajax_create_term', array($self, 'handle_ajax_create_term'));
 		add_action( 'wp_ajax_taxocsie_mass_get_terms', array( $self, 'handle_mass_get_terms' ) );
 		add_action( 'wp_ajax_taxocsie_mass_update_terms', array( $self, 'handle_mass_update_terms' ) );
+		add_action( 'wp_ajax_taxocsie_mass_preview_terms', array( $self, 'handle_mass_preview_terms' ) );
 		
 		// NEW: Add AJAX handler for demo generator
 		add_action('wp_ajax_taxocsie_ajax_demo_generate', array($self, 'handle_ajax_demo_generate'));
@@ -829,6 +830,67 @@ class Admin
 		) );
 	}
 
+	/**
+	 * Preview what the mass editor's pending slug changes do to archive URLs.
+	 * Read-only: it saves nothing and the save request still validates everything.
+	 */
+	public function handle_mass_preview_terms(): void {
+		check_ajax_referer( 'taxocsie_mass_term_editor', 'nonce' );
+
+		$taxonomy = isset( $_POST['taxonomy'] ) ? sanitize_key( wp_unslash( $_POST['taxonomy'] ) ) : '';
+		$tax_obj  = taxonomy_exists( $taxonomy ) ? get_taxonomy( $taxonomy ) : null;
+		if ( ! $tax_obj || empty( $tax_obj->cap->manage_terms ) || ! current_user_can( $tax_obj->cap->manage_terms ) ) {
+			wp_send_json_error( array( 'message' => __( 'You cannot edit terms in this taxonomy.', 'taxonomy-csv-import-export' ) ), 403 );
+		}
+
+		$raw_rows = isset( $_POST['terms'] ) && is_string( $_POST['terms'] ) ? json_decode( wp_unslash( $_POST['terms'] ), true ) : array();
+		if ( ! is_array( $raw_rows ) || count( $raw_rows ) > 100 ) {
+			wp_send_json_error( array( 'message' => __( 'The update request is invalid or too large.', 'taxonomy-csv-import-export' ) ) );
+		}
+
+		$impacts    = array();
+		$conflicts  = array();
+		$batch_slug = array();
+		foreach ( $raw_rows as $row ) {
+			if ( ! is_array( $row ) ) {
+				continue;
+			}
+			$term_id = isset( $row['id'] ) ? absint( $row['id'] ) : 0;
+			$name    = isset( $row['name'] ) && is_scalar( $row['name'] ) ? sanitize_text_field( (string) $row['name'] ) : '';
+			$slug    = isset( $row['slug'] ) && is_scalar( $row['slug'] ) ? sanitize_title( (string) $row['slug'] ) : '';
+			$term    = $term_id ? get_term( $term_id, $taxonomy ) : null;
+			if ( ! $term instanceof \WP_Term || '' === $name ) {
+				continue;
+			}
+			$slug = '' !== $slug ? $slug : sanitize_title( $name );
+			if ( $slug === $term->slug ) {
+				continue;
+			}
+			$impact = TermUrlImpact::analyze( $term, $slug );
+			if ( $impact['conflict'] ) {
+				/* translators: 1: slug, 2: name of the term that already uses it. */
+				$conflicts[ $term_id ] = sprintf( __( 'The slug "%1$s" is already used by "%2$s".', 'taxonomy-csv-import-export' ), $slug, Helper::term_text( $impact['conflict']['name'] ) );
+				continue;
+			}
+			if ( isset( $batch_slug[ $slug ] ) ) {
+				$conflicts[ $term_id ] = __( 'Another term in this batch already uses this slug.', 'taxonomy-csv-import-export' );
+				continue;
+			}
+			$batch_slug[ $slug ] = true;
+			if ( $impact['urls_change'] ) {
+				$impacts[] = $impact;
+			}
+		}
+
+		wp_send_json_success(
+			array(
+				'conflicts'     => (object) $conflicts,
+				'needs_confirm' => (bool) $impacts,
+				'message'       => $impacts ? TermUrlImpact::confirm_message( $impacts ) : '',
+			)
+		);
+	}
+
 	/** Validate and save changed term names/slugs in one bounded request. */
 	public function handle_mass_update_terms(): void {
 		check_ajax_referer( 'taxocsie_mass_term_editor', 'nonce' );
@@ -846,6 +908,7 @@ class Admin
 
 		$updated = array();
 		$errors  = array();
+		$logged  = array();
 		foreach ( $raw_rows as $row ) {
 			if ( ! is_array( $row ) ) {
 				continue;
@@ -860,9 +923,11 @@ class Admin
 				continue;
 			}
 
-			$result = wp_update_term( $term_id, $taxonomy, array(
+			$new_slug = '' !== $slug ? $slug : sanitize_title( $name );
+			$old_name = Helper::term_text( $term->name );
+			$result   = wp_update_term( $term_id, $taxonomy, array(
 				'name' => $name,
-				'slug' => '' !== $slug ? $slug : sanitize_title( $name ),
+				'slug' => $new_slug,
 			) );
 			if ( is_wp_error( $result ) ) {
 				$errors[ $term_id ] = $result->get_error_message();
@@ -870,6 +935,50 @@ class Admin
 			}
 
 			$updated[] = $term_id;
+			$changes   = array();
+			if ( $old_name !== $name ) {
+				$changes['name'] = array( TermAuditLog::shorten( $old_name ), TermAuditLog::shorten( $name ) );
+			}
+			if ( $term->slug !== $new_slug ) {
+				$changes['slug'] = array( $term->slug, $new_slug );
+			}
+			if ( $changes ) {
+				$logged[] = array_filter(
+					array(
+						'id'      => $term_id,
+						'name'    => $name,
+						'changes' => $changes,
+						'restore' => HistoryUndo::exact_values(
+							array( 'name' => $old_name, 'slug' => $term->slug ),
+							array( 'name' => $name, 'slug' => $new_slug ),
+							array_keys( $changes )
+						),
+					)
+				);
+			}
+		}
+
+		// One entry per saved batch keeps the log readable when many terms change at once.
+		if ( 1 === count( $logged ) ) {
+			TermAuditLog::record(
+				array(
+					'action'   => 'edit',
+					'taxonomy' => $taxonomy,
+					'term_id'  => $logged[0]['id'],
+					'name'     => $logged[0]['name'],
+					'changes'  => $logged[0]['changes'],
+				) + ( isset( $logged[0]['restore'] ) ? array( 'restore' => $logged[0]['restore'] ) : array() )
+			);
+		} elseif ( $logged ) {
+			TermAuditLog::record(
+				array(
+					'action'    => 'bulk_edit',
+					'taxonomy'  => $taxonomy,
+					'count'     => count( $logged ),
+					'terms'     => array_slice( $logged, 0, TermAuditLog::BULK_ROWS ),
+					'truncated' => count( $logged ) > TermAuditLog::BULK_ROWS,
+				)
+			);
 		}
 
 		wp_send_json_success( array(

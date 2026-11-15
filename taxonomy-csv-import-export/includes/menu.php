@@ -14,11 +14,10 @@ class Menu {
 		$self = new self();
 		add_action( 'admin_menu', array( $self, 'add_taxocsie_menu_page' ) );
 		add_action( 'admin_menu', array( $self, 'add_taxocsie_addons_menu_page' ), 20 );
-		add_action( 'admin_head', array( $self, 'hide_create_sidebar_item' ) );
+		add_action( 'admin_menu', array( $self, 'order_submenu' ), 999 );
 		add_action( 'in_admin_header', array( $self, 'render_admin_navigation' ) );
 		add_action( 'admin_enqueue_scripts', array( $self, 'enqueue_navigation_assets' ), 1000 );
 		add_filter( 'admin_body_class', array( $self, 'add_admin_body_class' ) );
-		add_filter( 'submenu_file', array( $self, 'highlight_all_terms_for_create' ) );
 		add_filter( 'admin_footer_text', '__return_empty_string', 11 );
 		add_action( 'admin_post_taxocsie_update_term', array( $self, 'handle_update_term' ) );
 		add_action( 'admin_post_taxocsie_delete_term', array( $self, 'handle_delete_term' ) );
@@ -63,33 +62,8 @@ class Menu {
 		foreach ( Helper::taxoscie_main_menu_title() as $item_key => $item ) {
 			add_submenu_page( $item['parent_slug'], $item['title'], $item['title'], $item['capability'], $item_key, [ $this, $item['callback'] ] );
 		}
-
-		// Keep WordPress's native parent mapping so the WP Taxonomy menu stays
-		// open on Create Term, while the visible entry lives inside All Terms.
-		global $submenu;
-		if ( isset( $submenu[ TAXOCSIE_PLUGIN_SLUG ] ) ) {
-			foreach ( $submenu[ TAXOCSIE_PLUGIN_SLUG ] as &$item ) {
-				if ( TAXOCSIE_PLUGIN_SLUG . '-create' === $item[2] ) {
-					$item[4] = trim( ( $item[4] ?? '' ) . ' taxocsie-sidebar-create-hidden' );
-					break;
-				}
-			}
-			unset( $item );
-		}
-	}
-
-	/** Hide only the duplicate sidebar link; retain its registered page. */
-	public function hide_create_sidebar_item(): void {
-		echo '<style>#adminmenu .taxocsie-sidebar-create-hidden{display:none}</style>';
-	}
-
-	/** Keep All Terms selected while visiting its Create Term page. */
-	public function highlight_all_terms_for_create( $submenu_file ) {
-		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Navigation state only.
-		$page = isset( $_GET['page'] ) ? sanitize_key( wp_unslash( $_GET['page'] ) ) : '';
-		return TAXOCSIE_PLUGIN_SLUG . '-create' === $page
-			? TAXOCSIE_PLUGIN_SLUG . '-all-terms'
-			: $submenu_file;
+		// Create Term is listed in the sidebar like the header does: sidebar-auto-tagging.js
+		// groups it under All Terms. WordPress highlights it on its own page.
 	}
 
 	/** Place Add-ons after the other feature pages in the plugin submenu. */
@@ -187,6 +161,68 @@ class Menu {
 		wp_send_json_success( $result );
 	}
 
+	/**
+	 * Menu order by feature priority: daily term work first, then data tools,
+	 * maintenance and reports, with Add-ons, Settings and Account last.
+	 * Pages not listed here keep their order and sit between the two ends.
+	 */
+	public static function menu_priority(): array {
+		$base = TAXOCSIE_PLUGIN_SLUG;
+		return array(
+			$base,
+			$base . '-all-terms',
+			$base . '-create',
+			$base . '-demo',
+			$base . '-auto-tagging',
+			$base . '-auto-tagging-ai',
+			$base . '-term-fields',
+			$base . '-manager',
+			$base . '-advanced-import',
+			$base . '-remote-sync',
+			$base . '-taxonomy',
+			'taxocsie-term-meta-transfer',
+			'taxocsie-term-maintenance',
+			$base . '-redirects',
+			$base . '-unused',
+			$base . '-duplicates',
+			$base . '-post-order',
+			$base . '-bulk-assign',
+		);
+	}
+
+	/** Sort the plugin submenu (the sidebar) by menu_priority(). */
+	public function order_submenu(): void {
+		global $submenu;
+		if ( empty( $submenu[ TAXOCSIE_PLUGIN_SLUG ] ) ) {
+			return;
+		}
+		$base  = TAXOCSIE_PLUGIN_SLUG;
+		$rank  = array_flip( self::menu_priority() );
+		$tail  = array_flip( array( $base . '-addons', $base . '-settings', $base . '-license-account' ) );
+		$items = array_values( $submenu[ TAXOCSIE_PLUGIN_SLUG ] );
+		$keyed = array();
+		foreach ( $items as $position => $item ) {
+			$slug = isset( $item[2] ) ? (string) $item[2] : '';
+			if ( isset( $rank[ $slug ] ) ) {
+				$weight = $rank[ $slug ];
+			} elseif ( isset( $tail[ $slug ] ) ) {
+				$weight = 200 + $tail[ $slug ];
+			} elseif ( preg_match( '~^https?://~i', $slug ) ) {
+				$weight = 300;
+			} else {
+				$weight = 100;
+			}
+			$keyed[] = array( $weight, $position, $item );
+		}
+		usort(
+			$keyed,
+			static function ( $a, $b ) {
+				return array( $a[0], $a[1] ) <=> array( $b[0], $b[1] );
+			}
+		);
+		$submenu[ TAXOCSIE_PLUGIN_SLUG ] = array_column( $keyed, 2 ); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
+	}
+
 	/** Registered plugin pages, including menus supplied by enabled add-ons. */
 	public static function navigation_pages(): array {
 		global $submenu;
@@ -211,6 +247,7 @@ class Menu {
 			'manual' => __( 'Manually', 'taxonomy-csv-import-export' ),
 			'ai' => __( 'AI Suggestions', 'taxonomy-csv-import-export' ),
 			'termTools' => __( 'Term Tools', 'taxonomy-csv-import-export' ),
+			'allTerms' => __( 'All Terms', 'taxonomy-csv-import-export' ),
 			'toggleSubmenu' => __( 'Toggle submenu', 'taxonomy-csv-import-export' ),
 		) );
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only admin page routing.
@@ -222,6 +259,7 @@ class Menu {
 		wp_enqueue_style( 'taxocsie-admin-navigation', TAXOCSIE_ASSETS_URI . '/css/admin-navigation.css', array( 'dashicons' ), (string) filemtime( $file ) );
 		$script = TAXOCSIE_ASSETS_DIR_PATH . '/js/admin-navigation.js';
 		wp_enqueue_script( 'taxocsie-admin-navigation', TAXOCSIE_ASSETS_URI . '/js/admin-navigation.js', array(), (string) filemtime( $script ), true );
+		GlobalSearch::enqueue( $this->navigation_pages() );
 	}
 
 	/** Show the same navigation above every plugin page. */
@@ -250,16 +288,29 @@ class Menu {
 				}
 			)
 		);
+		// Same priority as the sidebar (see menu_priority()): Dashboard, All Terms, Data Manager,
+		// Register Taxonomy, Term Tools, Post Tools, More, then Add-ons, Settings and Account.
 		$groups = array(
 			array( 'slug' => $base, 'children' => array() ),
-			array( 'slug' => $base . '-all-terms', 'children' => array( $base . '-create', 'taxonomy-csv-import-export-demo', $base . '-auto-tagging', $base . '-auto-tagging-ai', $base . '-term-fields' ) ),
-			array( 'slug' => $base . '-taxonomy', 'children' => array() ),
+			array( 'slug' => $base . '-all-terms', 'children' => array( $base . '-create', $base . '-demo', $base . '-auto-tagging', $base . '-auto-tagging-ai', $base . '-term-fields' ) ),
 			array( 'slug' => $base . '-manager', 'children' => array( $base . '-advanced-import', $base . '-remote-sync' ) ),
+			array( 'slug' => $base . '-taxonomy', 'children' => array() ),
 			array( 'slug' => $base . '-addons', 'children' => array() ),
 			array( 'slug' => $base . '-settings', 'children' => array() ),
 			array( 'slug' => $base . '-license-account', 'children' => array() ),
 		);
+		// Work out which pages the named groups cover so "More" can sit before Add-ons.
 		$used = array();
+		foreach ( $groups as $group ) {
+			$used[ $group['slug'] ] = true;
+			foreach ( $group['children'] as $child ) {
+				$used[ $child ] = true;
+			}
+		}
+		foreach ( array_merge( $term_tools, $post_tools ) as $tool_slug ) {
+			$used[ $tool_slug ] = true;
+		}
+		$other_pages = array_diff_key( $pages, $used );
 		?>
 		<header class="taxocsie-admin-navigation">
 			<span class="taxocsie-admin-navigation__brand" aria-hidden="true"><span class="dashicons dashicons-category"></span></span>
@@ -276,7 +327,7 @@ class Menu {
 						<details class="taxocsie-admin-navigation__group<?php echo $is_active ? ' is-active' : ''; ?>">
 							<summary class="taxocsie-admin-navigation__tab"><?php echo esc_html( $pages[ $slug ] ); ?><span class="dashicons dashicons-arrow-down-alt2" aria-hidden="true"></span></summary>
 							<div class="taxocsie-admin-navigation__dropdown">
-								<?php foreach ( array_merge( array( $slug ), $children ) as $child ) : $used[ $child ] = true; ?>
+								<?php foreach ( array_merge( array( $slug ), $children ) as $child ) : ?>
 									<?php if ( $child === $base . '-auto-tagging' && isset( $pages[ $base . '-auto-tagging-ai' ] ) ) : ?>
 										<div class="taxocsie-admin-navigation__subgroup"><a class="taxocsie-admin-navigation__subgroup-title" href="<?php echo esc_url( admin_url( 'admin.php?page=' . $child ) ); ?>"><?php esc_html_e( 'Auto Tagging', 'taxonomy-csv-import-export' ); ?></a>
 											<a class="taxocsie-admin-navigation__link<?php echo $page === $child ? ' is-active' : ''; ?>" href="<?php echo esc_url( admin_url( 'admin.php?page=' . $child ) ); ?>" <?php echo $page === $child ? 'aria-current="page"' : ''; ?>><?php esc_html_e( 'Manually', 'taxonomy-csv-import-export' ); ?></a>
@@ -291,7 +342,7 @@ class Menu {
 					<?php else : ?>
 						<a class="taxocsie-admin-navigation__tab<?php echo $is_active ? ' is-active' : ''; ?>" href="<?php echo esc_url( admin_url( 'admin.php?page=' . $slug ) ); ?>" <?php echo $is_active ? 'aria-current="page"' : ''; ?>><?php echo esc_html( $pages[ $slug ] ); ?></a>
 					<?php endif;
-					if ( $slug === $base . '-all-terms' && $visible_term_tools ) : ?>
+					if ( $slug === $base . '-taxonomy' && $visible_term_tools ) : ?>
 						<details class="taxocsie-admin-navigation__group<?php echo in_array( $page, $visible_term_tools, true ) ? ' is-active' : ''; ?>">
 							<summary class="taxocsie-admin-navigation__tab"><?php esc_html_e( 'Term Tools', 'taxonomy-csv-import-export' ); ?><span class="dashicons dashicons-arrow-down-alt2" aria-hidden="true"></span></summary>
 							<div class="taxocsie-admin-navigation__dropdown">
@@ -302,7 +353,7 @@ class Menu {
 						</details>
 						<?php
 						endif;
-					if ( $slug === $base . '-all-terms' && $visible_post_tools ) :
+					if ( $slug === $base . '-taxonomy' && $visible_post_tools ) :
 						?>
 						<details class="taxocsie-admin-navigation__group<?php echo in_array( $page, $visible_post_tools, true ) ? ' is-active' : ''; ?>">
 							<summary class="taxocsie-admin-navigation__tab"><?php esc_html_e( 'Post Tools', 'taxonomy-csv-import-export' ); ?><span class="dashicons dashicons-arrow-down-alt2" aria-hidden="true"></span></summary>
@@ -317,23 +368,25 @@ class Menu {
 						</details>
 						<?php
 						endif;
-				endforeach;
-				$other_pages = array_diff_key( $pages, $used );
-				if ( $other_pages ) : ?>
-					<details class="taxocsie-admin-navigation__group<?php echo isset( $other_pages[ $page ] ) ? ' is-active' : ''; ?>">
-						<summary class="taxocsie-admin-navigation__tab"><?php esc_html_e( 'More', 'taxonomy-csv-import-export' ); ?><span class="dashicons dashicons-arrow-down-alt2" aria-hidden="true"></span></summary>
-						<div class="taxocsie-admin-navigation__dropdown">
-							<?php foreach ( $other_pages as $slug => $label ) : ?>
-								<a class="taxocsie-admin-navigation__link<?php echo $page === $slug ? ' is-active' : ''; ?>" href="<?php echo esc_url( admin_url( 'admin.php?page=' . $slug ) ); ?>" <?php echo $page === $slug ? 'aria-current="page"' : ''; ?>><?php echo esc_html( $label ); ?></a>
-							<?php endforeach; ?>
-						</div>
-					</details>
-				<?php endif; ?>
+					if ( $slug === $base . '-taxonomy' && $other_pages ) : ?>
+						<details class="taxocsie-admin-navigation__group<?php echo isset( $other_pages[ $page ] ) ? ' is-active' : ''; ?>">
+							<summary class="taxocsie-admin-navigation__tab"><?php esc_html_e( 'More', 'taxonomy-csv-import-export' ); ?><span class="dashicons dashicons-arrow-down-alt2" aria-hidden="true"></span></summary>
+							<div class="taxocsie-admin-navigation__dropdown">
+								<?php foreach ( $other_pages as $other_slug => $label ) : ?>
+									<a class="taxocsie-admin-navigation__link<?php echo $page === $other_slug ? ' is-active' : ''; ?>" href="<?php echo esc_url( admin_url( 'admin.php?page=' . $other_slug ) ); ?>" <?php echo $page === $other_slug ? 'aria-current="page"' : ''; ?>><?php echo esc_html( $label ); ?></a>
+								<?php endforeach; ?>
+							</div>
+						</details>
+					<?php endif;
+				endforeach; ?>
 			</nav>
-			<a class="taxocsie-admin-navigation__help" href="<?php echo esc_url( 'https://wp-taxonomy-manager.com/docs/' ); ?>" target="_blank" rel="noopener noreferrer" aria-label="<?php esc_attr_e( 'Help documentation (opens in a new tab)', 'taxonomy-csv-import-export' ); ?>">
+			<div class="taxocsie-admin-navigation__tools">
+				<?php GlobalSearch::render_trigger(); ?>
+				<a class="taxocsie-admin-navigation__help" href="<?php echo esc_url( 'https://wp-taxonomy-manager.com/docs/' ); ?>" target="_blank" rel="noopener noreferrer" aria-label="<?php esc_attr_e( 'Help documentation (opens in a new tab)', 'taxonomy-csv-import-export' ); ?>">
 				<span class="dashicons dashicons-editor-help" aria-hidden="true"></span>
 				<span><?php esc_html_e( 'Help', 'taxonomy-csv-import-export' ); ?></span>
 			</a>
+			</div>
 		</header>
 		<?php
 		PromoBanner::render( true );
@@ -1388,7 +1441,7 @@ class Menu {
 	}
 
 	/** Preserve only list filters after a term action; never trust a posted URL. */
-	private function terms_return_url( array $source, string $notice ): string {
+	public static function terms_return_url( array $source, string $notice ): string {
 		$args = array( 'page' => TAXOCSIE_PLUGIN_SLUG . '-all-terms', 'taxocsie_notice' => $notice );
 		if ( ! empty( $source['list_taxonomy'] ) ) {
 			$args['taxonomy'] = sanitize_key( wp_unslash( $source['list_taxonomy'] ) );
@@ -1429,21 +1482,26 @@ class Menu {
 		$name = isset( $_POST['term_name'] ) ? sanitize_text_field( wp_unslash( $_POST['term_name'] ) ) : '';
 		$slug = isset( $_POST['term_slug'] ) ? sanitize_title( wp_unslash( $_POST['term_slug'] ) ) : '';
 		$description = isset( $_POST['term_description'] ) ? sanitize_textarea_field( wp_unslash( $_POST['term_description'] ) ) : '';
-		$result = '' !== $name && '' !== $slug
-			? wp_update_term( $term->term_id, $term->taxonomy, array( 'name' => $name, 'slug' => $slug, 'description' => $description ) )
-			: new \WP_Error( 'required_fields' );
-		wp_safe_redirect( $this->terms_return_url( $_POST, is_wp_error( $result ) ? 'update_error' : 'updated' ) );
+		if ( '' === $name || '' === $slug ) {
+			wp_safe_redirect( $this->terms_return_url( $_POST, 'update_error' ) );
+			exit;
+		}
+		// Saves directly, unless the new slug changes archive URLs or clashes with another term: then a review comes first.
+		wp_safe_redirect( TermEditReview::submit( $term, array( 'name' => $name, 'slug' => $slug, 'description' => $description ), $_POST ) );
 		exit;
 	}
 
+	/**
+	 * Kept for forms rendered before the review step existed (for example a tab
+	 * left open during an update): it never deletes, it opens the impact review.
+	 */
 	public function handle_delete_term(): void {
 		$term = $this->posted_term( 'delete_terms' );
-		$result = wp_delete_term( $term->term_id, $term->taxonomy );
-		wp_safe_redirect( $this->terms_return_url( $_POST, ( is_wp_error( $result ) || ! $result ) ? 'delete_error' : 'deleted' ) );
+		wp_safe_redirect( TermDeleteReview::review_url( array( (int) $term->term_id ), $_POST ) );
 		exit;
 	}
 
-	/** Delete only explicitly checked terms after verifying every term's taxonomy. */
+	/** Same as above for a bulk selection; the review enforces the term limit and permissions. */
 	public function handle_bulk_delete_terms(): void {
 		if ( 'POST' !== ( $_SERVER['REQUEST_METHOD'] ?? '' ) || ! current_user_can( 'manage_options' ) ) {
 			wp_die( esc_html__( 'You cannot perform this action.', 'taxonomy-csv-import-export' ), '', array( 'response' => 403 ) );
@@ -1459,33 +1517,26 @@ class Menu {
 			$ids[] = absint( $posted_id );
 		}
 		$ids = array_unique( $ids );
-		if ( ! $ids || count( $ids ) > 50 || in_array( 0, $ids, true ) ) {
+		if ( ! $ids || count( $ids ) > TermDeleteReview::MAX_TERMS || in_array( 0, $ids, true ) ) {
 			wp_safe_redirect( $this->terms_return_url( $_POST, 'bulk_error' ) );
 			exit;
 		}
-		$terms = array();
-		foreach ( $ids as $id ) {
-			$term = get_term( $id );
-			$taxonomy = $term instanceof \WP_Term ? get_taxonomy( $term->taxonomy ) : null;
-			if ( ! $taxonomy || ! $taxonomy->public || ! current_user_can( $taxonomy->cap->delete_terms ) ) {
-				wp_die( esc_html__( 'You cannot delete one or more selected terms.', 'taxonomy-csv-import-export' ), '', array( 'response' => 403 ) );
-			}
-			$terms[] = $term;
-		}
-		$deleted = 0;
-		foreach ( $terms as $term ) {
-			$result = wp_delete_term( $term->term_id, $term->taxonomy );
-			if ( ! is_wp_error( $result ) && $result ) {
-				++$deleted;
-			}
-		}
-		$url = $this->terms_return_url( $_POST, $deleted === count( $terms ) ? 'bulk_deleted' : 'bulk_partial' );
-		wp_safe_redirect( add_query_arg( array( 'deleted_count' => $deleted, 'requested_count' => count( $terms ) ), $url ) );
+		wp_safe_redirect( TermDeleteReview::review_url( $ids, $_POST ) );
 		exit;
 	}
 
 	/** Search and manage public taxonomy terms without loading the entire catalog. */
 	public function get_taxocsie_all_terms_function(): void {
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only impact review; deleting needs its own nonce-checked form.
+		if ( isset( $_GET['taxocsie_review'] ) && 'delete' === sanitize_key( wp_unslash( $_GET['taxocsie_review'] ) ) ) {
+			TermDeleteReview::render();
+			return;
+		}
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only review; saving needs its own nonce-checked form.
+		if ( isset( $_GET['taxocsie_review'] ) && 'edit' === sanitize_key( wp_unslash( $_GET['taxocsie_review'] ) ) ) {
+			TermEditReview::render();
+			return;
+		}
 		$taxonomies = get_taxonomies( array( 'public' => true ), 'objects' );
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only list filters.
 		$selected_taxonomy = isset( $_GET['taxonomy'] ) ? sanitize_key( wp_unslash( $_GET['taxonomy'] ) ) : '';
@@ -1518,13 +1569,19 @@ class Menu {
 			'bulk_error' => __( 'Select up to 50 terms on this page before deleting.', 'taxonomy-csv-import-export' ),
 			'bulk_deleted' => __( 'Selected terms deleted successfully.', 'taxonomy-csv-import-export' ),
 			'bulk_partial' => __( 'Some selected terms could not be deleted. WordPress may protect them.', 'taxonomy-csv-import-export' ),
+			'term_restored' => __( 'Term restored. It has a new ID.', 'taxonomy-csv-import-export' ),
+			'restore_unavailable' => __( 'This term can no longer be restored. Its snapshot was used or removed.', 'taxonomy-csv-import-export' ),
+			'restore_slug_taken' => __( 'The term was not restored because another term now uses its slug. Rename or delete that term first.', 'taxonomy-csv-import-export' ),
+			'restore_parent_missing' => __( 'The term was not restored because its parent term no longer exists.', 'taxonomy-csv-import-export' ),
+			'restore_taxonomy_missing' => __( 'The term was not restored because its taxonomy is no longer registered.', 'taxonomy-csv-import-export' ),
+			'restore_failed' => __( 'WordPress could not recreate the term. Nothing was changed.', 'taxonomy-csv-import-export' ),
 		);
 		?>
 		<div class="taxocsie-wrap taxocsie-all-terms tw-py-6 tw-pr-5">
 			<div class="taxocsie-help-strip" role="note"><strong><?php esc_html_e( 'Looking for a category?', 'taxonomy-csv-import-export' ); ?></strong><span><?php esc_html_e( 'Choose Categories in the taxonomy filter. Use Edit on a row for its name, slug or description; use Advanced edit for its parent.', 'taxonomy-csv-import-export' ); ?></span></div>
 			<p><a class="button" href="<?php echo esc_url( admin_url( 'admin.php?page=' . TAXOCSIE_PLUGIN_SLUG . '-unused' ) ); ?>"><?php esc_html_e( 'Review unused terms', 'taxonomy-csv-import-export' ); ?></a> <a class="button" href="<?php echo esc_url( admin_url( 'admin.php?page=' . TAXOCSIE_PLUGIN_SLUG . '-redirects' ) ); ?>"><?php esc_html_e( 'View term redirects', 'taxonomy-csv-import-export' ); ?></a></p>
 			<?php if ( isset( $messages[ $notice ] ) ) : ?>
-				<div class="notice <?php echo esc_attr( in_array( $notice, array( 'updated', 'deleted', 'bulk_deleted' ), true ) ? 'notice-success' : 'notice-error' ); ?> is-dismissible"><p><?php echo esc_html( $messages[ $notice ] ); ?><?php if ( in_array( $notice, array( 'bulk_deleted', 'bulk_partial' ), true ) ) : ?> <?php echo esc_html( sprintf( /* translators: 1: deleted terms, 2: selected terms. */ __( '%1$d of %2$d deleted.', 'taxonomy-csv-import-export' ), isset( $_GET['deleted_count'] ) ? absint( $_GET['deleted_count'] ) : 0, isset( $_GET['requested_count'] ) ? absint( $_GET['requested_count'] ) : 0 ) ); ?><?php endif; ?></p></div>
+				<div class="notice <?php echo esc_attr( in_array( $notice, array( 'updated', 'deleted', 'bulk_deleted', 'term_restored' ), true ) ? 'notice-success' : 'notice-error' ); ?> is-dismissible"><p><?php echo esc_html( $messages[ $notice ] ); ?><?php if ( 'term_restored' === $notice ) : ?> <?php echo esc_html( sprintf( /* translators: 1: items reassigned, 2: items skipped, 3: child terms moved back. */ __( '%1$s items reassigned, %2$s skipped, %3$s child terms moved back.', 'taxonomy-csv-import-export' ), number_format_i18n( isset( $_GET['restored_items'] ) ? absint( $_GET['restored_items'] ) : 0 ), number_format_i18n( isset( $_GET['restored_skipped'] ) ? absint( $_GET['restored_skipped'] ) : 0 ), number_format_i18n( isset( $_GET['restored_children'] ) ? absint( $_GET['restored_children'] ) : 0 ) ) ); ?><?php endif; ?><?php if ( in_array( $notice, array( 'bulk_deleted', 'bulk_partial' ), true ) ) : ?> <?php echo esc_html( sprintf( /* translators: 1: deleted terms, 2: selected terms. */ __( '%1$d of %2$d deleted.', 'taxonomy-csv-import-export' ), isset( $_GET['deleted_count'] ) ? absint( $_GET['deleted_count'] ) : 0, isset( $_GET['requested_count'] ) ? absint( $_GET['requested_count'] ) : 0 ) ); ?><?php endif; ?></p></div>
 			<?php endif; ?>
 			<div class="taxocsie-panel taxocsie-all-terms__panel">
 				<div class="taxocsie-all-terms__toolbar">
@@ -1542,7 +1599,8 @@ class Menu {
 				</div>
 				<div class="taxocsie-all-terms__controls taxocsie-table-controls" aria-label="<?php esc_attr_e( 'Terms table controls', 'taxonomy-csv-import-export' ); ?>">
 					<div class="taxocsie-table-total-wrap"><span class="dashicons dashicons-list-view" aria-hidden="true"></span><strong><?php echo esc_html( number_format_i18n( $total ) ); ?></strong><span><?php esc_html_e( 'total', 'taxonomy-csv-import-export' ); ?></span></div>
-					<form id="taxocsie-terms-bulk-form" method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" data-confirm="<?php /* translators: %d: number of selected terms. */ esc_attr_e( 'Delete %d selected terms? Their associations with content will be removed. This cannot be undone.', 'taxonomy-csv-import-export' ); ?>"><input type="hidden" name="action" value="taxocsie_bulk_delete_terms"><input type="hidden" name="list_taxonomy" value="<?php echo esc_attr( $selected_taxonomy ); ?>"><input type="hidden" name="list_search" value="<?php echo esc_attr( $search ); ?>"><input type="hidden" name="list_paged" value="<?php echo esc_attr( $paged ); ?>"><input type="hidden" name="list_per_page" value="<?php echo esc_attr( $per_page ); ?>"><?php wp_nonce_field( 'taxocsie_bulk_delete_terms' ); ?><button type="submit" class="button taxocsie-delete-selected" disabled><span class="dashicons dashicons-trash" aria-hidden="true"></span><span><?php esc_html_e( 'Delete selected', 'taxonomy-csv-import-export' ); ?></span><span class="taxocsie-delete-selected__count">0</span></button></form>
+					<?php // Opens the read-only impact review (GET); deleting happens only on the review screen after confirmation. ?>
+					<form id="taxocsie-terms-bulk-form" method="get" action="<?php echo esc_url( admin_url( 'admin.php' ) ); ?>"><input type="hidden" name="page" value="<?php echo esc_attr( TAXOCSIE_PLUGIN_SLUG . '-all-terms' ); ?>"><input type="hidden" name="taxocsie_review" value="delete"><input type="hidden" name="list_taxonomy" value="<?php echo esc_attr( $selected_taxonomy ); ?>"><input type="hidden" name="list_search" value="<?php echo esc_attr( $search ); ?>"><input type="hidden" name="list_paged" value="<?php echo esc_attr( $paged ); ?>"><input type="hidden" name="list_per_page" value="<?php echo esc_attr( $per_page ); ?>"><button type="submit" class="button taxocsie-delete-selected" disabled><span class="dashicons dashicons-trash" aria-hidden="true"></span><span><?php esc_html_e( 'Delete selected', 'taxonomy-csv-import-export' ); ?></span><span class="taxocsie-delete-selected__count">0</span></button></form>
 				<div class="taxocsie-table-pagination"><label for="taxocsie-terms-per-page"><?php esc_html_e( 'Rows per page', 'taxonomy-csv-import-export' ); ?></label><select id="taxocsie-terms-per-page" class="taxocsie-table-per-page" aria-label="<?php esc_attr_e( 'Rows per page', 'taxonomy-csv-import-export' ); ?>"><?php foreach ( array( 5, 10, 20, 50 ) as $size ) : ?><option value="<?php echo esc_attr( $size ); ?>" <?php selected( $per_page, $size ); ?>><?php echo esc_html( $size ); ?></option><?php endforeach; ?></select><span class="taxocsie-page-status"><span><?php echo esc_html( $paged ); ?></span> <?php esc_html_e( 'of', 'taxonomy-csv-import-export' ); ?> <span><?php echo esc_html( $pages ); ?></span></span><div class="taxocsie-pagination-buttons"><button type="button" class="taxocsie-terms-page-prev" aria-label="<?php esc_attr_e( 'Previous page', 'taxonomy-csv-import-export' ); ?>" data-url="<?php echo esc_url( add_query_arg( 'paged', max( 1, $paged - 1 ), $list_url ) ); ?>" <?php disabled( $paged <= 1 ); ?>><span class="dashicons dashicons-arrow-left-alt2" aria-hidden="true"></span></button><button type="button" class="taxocsie-terms-page-next" aria-label="<?php esc_attr_e( 'Next page', 'taxonomy-csv-import-export' ); ?>" data-url="<?php echo esc_url( add_query_arg( 'paged', min( $pages, $paged + 1 ), $list_url ) ); ?>" <?php disabled( $paged >= $pages ); ?>><span class="dashicons dashicons-arrow-right-alt2" aria-hidden="true"></span></button></div></div>
 				</div>
 				<div class="taxocsie-all-terms__scroll"><table class="wp-list-table widefat taxocsie-all-terms__table">
@@ -1569,7 +1627,7 @@ class Menu {
 						<td><?php echo esc_html( number_format_i18n( $term->count ) ); ?></td>
 						<td><div class="taxocsie-all-terms__actions">
 							<?php if ( $can_edit ) : ?><button type="button" class="button-link taxocsie-term-edit-toggle" data-target="<?php echo esc_attr( $edit_id ); ?>" aria-controls="<?php echo esc_attr( $edit_id ); ?>" aria-expanded="false"><?php esc_html_e( 'Edit', 'taxonomy-csv-import-export' ); ?></button><?php endif; ?>
-							<?php if ( $can_delete ) : ?><form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="taxocsie-term-delete-form" data-confirm="<?php esc_attr_e( 'Delete this term? This removes its associations with content. This cannot be undone.', 'taxonomy-csv-import-export' ); ?>"><input type="hidden" name="action" value="taxocsie_delete_term"><input type="hidden" name="term_id" value="<?php echo esc_attr( $term->term_id ); ?>"><input type="hidden" name="taxonomy_name" value="<?php echo esc_attr( $term->taxonomy ); ?>"><input type="hidden" name="list_taxonomy" value="<?php echo esc_attr( $selected_taxonomy ); ?>"><input type="hidden" name="list_search" value="<?php echo esc_attr( $search ); ?>"><input type="hidden" name="list_paged" value="<?php echo esc_attr( $paged ); ?>"><input type="hidden" name="list_per_page" value="<?php echo esc_attr( $per_page ); ?>"><?php wp_nonce_field( 'taxocsie_delete_term_' . $term->term_id ); ?><button type="submit" class="button-link taxocsie-all-terms__delete"><?php esc_html_e( 'Delete', 'taxonomy-csv-import-export' ); ?></button></form><?php endif; ?>
+							<?php if ( $can_delete ) : ?><a class="button-link taxocsie-all-terms__delete" href="<?php echo esc_url( TermDeleteReview::review_url( array( (int) $term->term_id ), array( 'list_taxonomy' => $selected_taxonomy, 'list_search' => $search, 'list_paged' => $paged, 'list_per_page' => $per_page ) ) ); ?>"><?php esc_html_e( 'Delete', 'taxonomy-csv-import-export' ); ?></a><?php endif; ?>
 						</div></td>
 					</tr>
 					<?php if ( $can_edit ) : ?><tr id="<?php echo esc_attr( $edit_id ); ?>" class="taxocsie-term-edit-row" hidden><td colspan="7"><form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>"><input type="hidden" name="action" value="taxocsie_update_term"><input type="hidden" name="term_id" value="<?php echo esc_attr( $term->term_id ); ?>"><input type="hidden" name="taxonomy_name" value="<?php echo esc_attr( $term->taxonomy ); ?>"><input type="hidden" name="list_taxonomy" value="<?php echo esc_attr( $selected_taxonomy ); ?>"><input type="hidden" name="list_search" value="<?php echo esc_attr( $search ); ?>"><input type="hidden" name="list_paged" value="<?php echo esc_attr( $paged ); ?>"><input type="hidden" name="list_per_page" value="<?php echo esc_attr( $per_page ); ?>"><?php wp_nonce_field( 'taxocsie_update_term_' . $term->term_id ); ?>
@@ -1578,6 +1636,10 @@ class Menu {
 					<?php endforeach; ?>
 					</tbody></table></div>
 			</div>
+			<?php
+			// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Display-only: how many history rows to show.
+			TermAuditLog::render_recent( isset( $_GET['taxocsie_history'] ) ? 50 : 10 );
+			?>
 		</div>
 		<?php
 	}
@@ -1660,6 +1722,31 @@ class Menu {
 					'feature'     => 'bulk_term_assign',
 					'url'         => admin_url( 'admin.php?page=' . TAXOCSIE_PLUGIN_SLUG . '-bulk-assign' ),
 				),
+				array(
+					'key'         => 'quality_audit',
+					'name'        => __( 'Quality Audit', 'taxonomy-csv-import-export' ),
+					'description' => __( 'A read-only health check for each taxonomy: duplicate names, broken hierarchy, unused or oversized terms, and an inventory of saved term fields. Pro adds naming rules, required fields, a CSV report and a weekly email summary.', 'taxonomy-csv-import-export' ),
+					'icon'        => 'dashicons-yes-alt',
+					'feature'     => 'quality_audit_rules',
+					'free'        => true,
+					'url'         => admin_url( 'admin.php?page=' . TAXOCSIE_PLUGIN_SLUG . '-quality-audit' ),
+				),
+				array(
+					'key'         => 'site_compare',
+					'name'        => __( 'Site Compare', 'taxonomy-csv-import-export' ),
+					'description' => __( 'Compare the taxonomies of two sites (for example staging and production) with an exported file: missing, extra, renamed and moved terms. Read-only, no connection between the sites.', 'taxonomy-csv-import-export' ),
+					'icon'        => 'dashicons-randomize',
+					'feature'     => 'site_compare',
+					'url'         => admin_url( 'admin.php?page=' . TAXOCSIE_PLUGIN_SLUG . '-site-compare' ),
+				),
+				array(
+					'key'         => 'multilingual_qa',
+					'name'        => __( 'Multilingual QA', 'taxonomy-csv-import-export' ),
+					'description' => __( 'Check translated terms in WPML or Polylang: missing translations, terms with no language, mismatched parents. Read-only.', 'taxonomy-csv-import-export' ),
+					'icon'        => 'dashicons-translation',
+					'feature'     => 'multilingual_qa',
+					'url'         => admin_url( 'admin.php?page=' . TAXOCSIE_PLUGIN_SLUG . '-multilingual-qa' ),
+				),
 			)
 		);
 		$addons = is_array( $addons ) ? $addons : array();
@@ -1669,6 +1756,9 @@ class Menu {
 			'remote_sync'     => '-remote-sync',
 			'post_order'      => '-post-order',
 			'bulk_assign'     => '-bulk-assign',
+			'quality_audit'   => '-quality-audit',
+			'site_compare'    => '-site-compare',
+			'multilingual_qa' => '-multilingual-qa',
 		);
 
 		$has_premium = Freemius::can_use_premium_code();
@@ -1796,7 +1886,135 @@ class Menu {
 					<?php endif; ?>
 				<?php endif; ?>
 			</section>
+
+			<?php $this->render_studio_plugins(); ?>
 		</div>
+		<?php
+	}
+
+	/**
+	 * Plugins published by Auvrenth Studio, shown as a section on the Add-ons page.
+	 *
+	 * Installed state is detected by each plugin's text domain, so it works
+	 * regardless of the folder name the plugin was installed under.
+	 *
+	 * @return array<int,array<string,string>>
+	 */
+	private function get_studio_plugins(): array {
+		$plugins = array(
+			array(
+				'slug'        => 'auvrenth-health-monitor',
+				'text_domain' => 'auvrenth-health-monitor',
+				'name'        => __( 'Auvrenth Health Monitor', 'taxonomy-csv-import-export' ),
+				'description' => __( 'Read-only site health diagnostics, history and secure agency monitoring.', 'taxonomy-csv-import-export' ),
+				'icon'        => 'dashicons-heart',
+			),
+			array(
+				'slug'        => 'auvrenth-text-to-speech-reader',
+				'text_domain' => 'auvrenth-text-to-speech-reader',
+				'name'        => __( 'Auvrenth Text-to-Speech Reader', 'taxonomy-csv-import-export' ),
+				'description' => __( 'Add a listen button to posts so visitors can hear them read aloud. No API key needed.', 'taxonomy-csv-import-export' ),
+				'icon'        => 'dashicons-controls-volumeon',
+			),
+			array(
+				'slug'        => 'auvrenth-cod-profit-return-tracker',
+				'text_domain' => 'auvrenth-cprt',
+				'name'        => __( 'Auvrenth COD Profit & Return Tracker', 'taxonomy-csv-import-export' ),
+				'description' => __( 'See the real net profit of every WooCommerce COD order after product cost, courier charge, fees and returns.', 'taxonomy-csv-import-export' ),
+				'icon'        => 'dashicons-chart-line',
+			),
+		);
+
+		/**
+		 * Filters the Auvrenth Studio plugins listed on the Add-ons page.
+		 *
+		 * @param array $plugins Plugin definitions (slug, text_domain, name, description, icon).
+		 */
+		$plugins = apply_filters( 'taxocsie_studio_plugins', $plugins );
+
+		return is_array( $plugins ) ? $plugins : array();
+	}
+
+	/**
+	 * Render the "More from Auvrenth Studio" section.
+	 */
+	private function render_studio_plugins(): void {
+		$plugins = $this->get_studio_plugins();
+		if ( empty( $plugins ) ) {
+			return;
+		}
+
+		if ( ! function_exists( 'get_plugins' ) ) {
+			require_once ABSPATH . 'wp-admin/includes/plugin.php';
+		}
+
+		// Map text domain => plugin file for everything already on the site.
+		$installed = array();
+		foreach ( get_plugins() as $file => $data ) {
+			if ( ! empty( $data['TextDomain'] ) ) {
+				$installed[ $data['TextDomain'] ] = $file;
+			}
+		}
+
+		$can_install  = current_user_can( 'install_plugins' );
+		$can_activate = current_user_can( 'activate_plugins' );
+		?>
+		<section class="taxocsie-studio tw-overflow-hidden tw-rounded-2xl tw-border tw-border-slate-200 tw-bg-white tw-shadow-soft" aria-labelledby="taxocsie-studio-title">
+			<div class="taxocsie-addons-catalog__header tw-flex tw-items-center tw-justify-between tw-gap-4 tw-border-b tw-border-slate-100 tw-bg-slate-50/80">
+				<div>
+					<h2 id="taxocsie-studio-title" class="tw-m-0 tw-text-base tw-font-bold tw-text-slate-900"><?php esc_html_e( 'More from Auvrenth Studio', 'taxonomy-csv-import-export' ); ?></h2>
+					<p class="tw-m-0 tw-mt-1 tw-text-sm tw-text-slate-500"><?php esc_html_e( 'Separate plugins by the same team. Install only what you need.', 'taxonomy-csv-import-export' ); ?></p>
+				</div>
+			</div>
+			<div class="taxocsie-addons-grid">
+				<?php foreach ( $plugins as $plugin ) : ?>
+					<?php
+					if ( ! is_array( $plugin ) || empty( $plugin['name'] ) || empty( $plugin['slug'] ) ) {
+						continue;
+					}
+
+					$slug        = sanitize_key( $plugin['slug'] );
+					$domain      = isset( $plugin['text_domain'] ) ? (string) $plugin['text_domain'] : $slug;
+					$icon        = isset( $plugin['icon'] ) ? sanitize_html_class( $plugin['icon'] ) : 'dashicons-admin-plugins';
+					$plugin_file = $installed[ $domain ] ?? '';
+					$is_active   = '' !== $plugin_file && is_plugin_active( $plugin_file );
+					$action_url  = '';
+					$action_text = '';
+
+					if ( '' !== $plugin_file && ! $is_active && $can_activate ) {
+						$action_url  = wp_nonce_url( self_admin_url( 'plugins.php?action=activate&plugin=' . rawurlencode( $plugin_file ) ), 'activate-plugin_' . $plugin_file );
+						$action_text = __( 'Activate', 'taxonomy-csv-import-export' );
+					} elseif ( '' === $plugin_file && $can_install ) {
+						$action_url  = wp_nonce_url( self_admin_url( 'update.php?action=install-plugin&plugin=' . $slug ), 'install-plugin_' . $slug );
+						$action_text = __( 'Install', 'taxonomy-csv-import-export' );
+					}
+					?>
+					<article class="taxocsie-addon-card">
+						<div class="taxocsie-addon-card__header">
+							<span class="taxocsie-addon-card__icon">
+								<span class="dashicons <?php echo esc_attr( $icon ); ?>" aria-hidden="true"></span>
+							</span>
+							<?php if ( '' !== $plugin_file ) : ?>
+								<span class="taxocsie-studio__state<?php echo $is_active ? ' is-active' : ''; ?>"><?php echo esc_html( $is_active ? __( 'Active', 'taxonomy-csv-import-export' ) : __( 'Installed', 'taxonomy-csv-import-export' ) ); ?></span>
+							<?php endif; ?>
+						</div>
+						<div class="taxocsie-addon-card__body">
+							<div class="taxocsie-addon-card__title">
+								<h3><?php echo esc_html( $plugin['name'] ); ?></h3>
+							</div>
+							<?php if ( ! empty( $plugin['description'] ) ) : ?>
+								<p><?php echo esc_html( $plugin['description'] ); ?></p>
+							<?php endif; ?>
+						</div>
+						<?php if ( '' !== $action_url ) : ?>
+							<div class="taxocsie-addon-card__footer">
+								<a class="button" href="<?php echo esc_url( $action_url ); ?>"><?php echo esc_html( $action_text ); ?></a>
+							</div>
+						<?php endif; ?>
+					</article>
+				<?php endforeach; ?>
+			</div>
+		</section>
 		<?php
 	}
 

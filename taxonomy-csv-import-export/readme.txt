@@ -1,20 +1,26 @@
-=== WP Taxonomy Manager ===
-Contributors: rlorakib, codora, freemius
+=== WP Taxonomy Manager – CSV Import, Export & Bulk Term Tools ===
+Contributors: rlorakib, auvrenthstudio
 Author URI: https://rlorakib.wp-taxonomy-manager.com/
 Plugin URI: https://wp-taxonomy-manager.com/
 Tags: csv import, csv export, taxonomy, custom taxonomy, bulk import
 Requires at least: 6.0
 Tested up to: 7.1
 Requires PHP: 8.0
-Stable tag: 2.3.0
+Stable tag: 2.4.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Manage WordPress taxonomies and terms with CSV import/export, bulk editing, post ordering, term redirects, and user transfers.
+Manage taxonomies and terms with CSV import/export, bulk editing, safe delete with undo, history, quality audit, redirects, and user transfers.
 
 == Description ==
 
 **WP Taxonomy Manager** brings taxonomy setup, term maintenance, and CSV transfers into one WordPress admin workspace. Work with categories, tags, WooCommerce product taxonomies, and custom taxonomies that your account can manage. Optional add-ons, such as Post Order, are switched on from the Add-ons screen and stay hidden until you do.
+
+= Video tutorial =
+
+See how to import and export WordPress categories and tags from CSV:
+
+https://www.youtube.com/watch?v=fFs29XtRRjA
 
 = Website and documentation =
 
@@ -45,6 +51,11 @@ Manage WordPress taxonomies and terms with CSV import/export, bulk editing, post
 * **Post Order add-on** - Switch it on in Add-ons to order the posts of a category: type an order number, rename titles in place, or move posts to the Trash. The post editor's Order field fills in the next number for the chosen category. Show the result with the `[taxocsie_ordered_posts]` shortcode or the Ordered Posts block. Drag and drop is Pro.
 * **Data Manager overview** - Illustrated cards explain export, import, bulk edit, term ordering, and user transfers before you pick a task.
 * **Dashboard and settings** - View term and activity counts, recent CSV imports, and a getting-started checklist with a sample CSV, and adjust the plugin's available options.
+* **Review before delete, with restore** - Deleting a term opens an impact review first (items using it, child terms, the archive URL that stops working). Nothing is deleted until you confirm, and a deleted term can be restored from its snapshot.
+* **Slug change review** - See the old and new archive URLs, clashes and redirects before a slug change is saved.
+* **History with undo** - One list of term edits, bulk edits, moves, deletes, restores, merges and cleanups, with filters, a CSV download, and undo for edits and moves.
+* **Header search** - Press `/` or use the search button in the plugin header to find pages, settings, Data Manager actions and terms.
+* **Quality Audit add-on** - A read-only health check per taxonomy for duplicate names, broken hierarchy, unused and very large terms and more, with instant filters, a sortable table and ignore. Off by default; switch it on in Add-ons.
 
 = CSV fields =
 
@@ -67,6 +78,9 @@ Pro features require an eligible license or trial.
 * **Term Meta Transfer** - Preview, export, and import registered scalar metadata for existing terms. Supported ACF taxonomy fields require active ACF and the ACF Term Fields add-on.
 * **Term Maintenance** - Preview bulk term-field changes or copy and move terms between compatible taxonomies, with bounded batches and a conflict-aware restore window.
 * **AI auto tagging** - Suggest existing taxonomy terms through any configured WordPress AI Client text provider. Requires WordPress 7.0 or later and a provider API key; WooCommerce is not required.
+* **Quality Audit rules and report** - Naming rules (longest name, capitalization, forbidden characters, required description and fields), a CSV report, and an optional weekly email with issue counts only.
+* **Site Compare add-on** - Download a taxonomy manifest on each site, upload the other site's file, and see missing, extra, renamed and moved terms. Read-only; the sites never connect.
+* **Multilingual QA add-on** - A read-only check of translated terms in WPML or Polylang: terms with no language, missing translations, mismatched parents, and differing descriptions or fields. Filter by severity, issue type or search, and page through the results.
 * **WooCommerce term visuals** - Show brand logos and global attribute color or image swatches when WooCommerce is active.
 
 = Who can use it? =
@@ -79,6 +93,11 @@ WP Taxonomy Manager is useful for site administrators moving term data between s
 2. Activate through the **Plugins** screen
 3. Open **WP Taxonomy** in the left admin menu
 
+[//]: # fs_premium_only_begin
+
+For Pro, install the premium package, then open **WP Taxonomy Manager → Activate License** to enter your key. After activation, that menu becomes **Account**. The premium tools appear inside the same plugin menu; Add-ons such as Post Order, Bulk Assign, Quality Audit, Site Compare, Multilingual QA, Duplicate Terms, Remote CSV Sync, and WooCommerce integration can be turned on or off from **Add-ons**. WooCommerce integration also requires an active WooCommerce plugin.
+
+[//]: # fs_premium_only_end
 
 == Screenshots ==
 
@@ -121,6 +140,14 @@ Open **WP Taxonomy > Unused Terms**, select a taxonomy, and review the candidate
 No. Pro Duplicate Terms shows normalized-name matches plus read-only suggestions for similar spelling or shared initials, such as WordPress and WP. Open the impact preview to review relationships, child terms, and metadata, then explicitly confirm any merge. A successful merge can add a redirect for the removed term's old archive path when path-based permalinks are in use.
 
 
+= Can I undo deleting a term? =
+Often, yes. Deleting a term opens a review that shows the items using it, its child terms and the archive URL that will stop working. Before the term is deleted a snapshot is saved, and **Restore this term** brings it back with a new ID, puts items and child terms back where they still exist, and refuses safely if its slug is taken or its parent is gone. The latest 20 snapshots are kept.
+
+= Where can I see what changed and undo it? =
+Open **WP Taxonomy > History**. It lists term edits, bulk edits, moves, deletes, restores, merges, cleanups and import undos, with filters and a CSV download. Edits, bulk edits and moves can be undone from there, but only if nothing has changed those terms since; otherwise nothing is written and you are told what changed.
+
+= Does Multilingual QA change my translations? =
+No. Multilingual QA (Pro, off by default) is read-only. It reads WPML or Polylang through their public functions and lists terms with no language, missing translations, parents that do not match, and translations that differ in description or saved fields. You can filter the list by severity, issue type or text, and choose how many rows to show per page.
 = Can I create a custom taxonomy without writing code? =
 Yes. Use the **Register Taxonomy** page to create, name, and attach a taxonomy to any post type directly from the admin UI.
 
@@ -145,6 +172,9 @@ Only when Pro AI suggestions are turned on, up to 6,000 characters from the post
 
 == Upgrade Notice ==
 
+= 2.4.0 =
+Deleting, renaming or moving a term now shows its impact first, and deleted terms can be restored. Adds History with undo, header search, and the Quality Audit, Site Compare and Multilingual QA add-ons (off by default). Back up term data before bulk changes.
+
 = 2.3.0 =
 Adds the free Post Order add-on, Pro Bulk Assign, drag-to-move terms under another parent, Term Image and Term Field blocks, and a getting-started checklist. Post Order and Bulk Assign start switched off; turn them on in Add-ons.
 
@@ -168,6 +198,38 @@ Adds term management and Pro workflows, refreshes translations, and strengthens 
 
 == Changelog ==
 
+= 2.4.0 - 14/11/2026 =
+* Added: Deleting a term, or several at once, opens a review first. It shows how many posts, products and other items use the term, which items would be left without a term, what happens to child terms, which archive URL stops working, and example items. Nothing is deleted until you confirm; terms with content or child terms also need DELETE typed. The default term is protected.
+* Added: Before a term is deleted, a snapshot is saved (the term, its fields, up to 1,000 assigned items and up to 200 child terms). "Restore this term" brings it back with a new ID, puts the items and child terms back where they still exist, and refuses safely if its slug is taken or its parent is gone. The latest 20 snapshots are kept.
+* Added: Changing a term's slug in All Terms shows the old and new archive URLs, child term URLs, slug clashes and any redirect before you save. Name and description edits still save at once.
+* Added: The bulk term editor checks slug clashes (including two rows with the same slug) and asks to confirm URL changes before saving.
+* Added (Pro): Dragging a term under another parent shows what happens to its URL and asks first.
+* Added: "Recent term changes" under All Terms records who deleted, restored, edited, bulk edited, moved or merged terms, cleaned up unused terms or undid an import, with a Show all option.
+* Added: A search button in the plugin header (also the / key) finds pages, settings, Data Manager actions and terms.
+* Added: Create Term is listed under All Terms in the sidebar menu, as in the header.
+* Added (Pro): A Shortcode column on Term Fields shows each field's `[taxocsie_term_field]` shortcode and copies it with one click.
+* Improved: Settings are grouped into colour-coded category cards (Dry import preview, Admin interface, Term links and Remote CSV Sync); the custom term link option has its own category. Saved values and option names are unchanged.
+* Improved (Pro): The Bulk Assign panel has action cards, a searchable term list with chips, and a live summary such as "Add 2 terms to 5 posts" before you apply.
+* Improved: The Term Fields table has borders on every row and column and fits its card at 1440 px.
+* Improved: On phones the plugin header's Help and search buttons sit below the tabs instead of under the WordPress admin bar.
+* Added: A History page lists every term edit, bulk edit, move, delete, restore, merge, cleanup and import undo, with filters by action, taxonomy and term name, and a CSV download. The newest 200 entries are kept.
+* Added: Edits, bulk edits and moves can be undone from History. Undo only runs if nothing has changed those terms since; otherwise nothing is written and you are told what changed. A bulk edit is undone as a whole or not at all.
+* Added: The delete review names the child terms and shows which plugin each saved term field likely belongs to (for example ACF or Rank Math).
+* Added: Quality Audit add-on (free, off by default). A read-only health check per taxonomy: duplicate names, broken hierarchy, content types that do not support the taxonomy, numbered slugs, extra spaces, unused and very large terms. Issues can be ignored. A "Term fields inventory" tab lists every saved term field, its likely source and whether Term Meta Transfer can carry it.
+* Added (Pro): Quality Audit naming rules (longest name, capitalization, forbidden characters, allowed names, required description and term fields), a CSV report, and an optional weekly email with issue counts (never term names).
+* Improved: The Quality Audit page has summary tiles (open, high, medium, low), instant filters without a page load (search, issue type, severity by clicking a tile, open or ignored), a sortable table with rows per page, Edit term and tool links on each issue, and an Ignore button that works without a reload and can be undone. The filters are kept in the address, so a filtered view can be shared. Term fields has a search, a source filter and a "would be left behind" filter, and Rules is split into cards with a list of active rules.
+* Improved: The shared data tables can now be filtered, show their own sort values, and offer custom rows-per-page lists. Existing tables behave as before.
+* Added (Pro): Site Compare add-on (off by default). Download a taxonomy manifest on each site, upload the other site's file, and see missing, extra, renamed and moved terms plus description and field differences. Read-only; the sites never connect and nothing is changed on either.
+* Added (Pro): Multilingual QA add-on (off by default). A read-only check of translated terms in WPML or Polylang: terms with no language, missing translations, mismatched parents and differing descriptions or fields.
+* Improved: History, Quality Audit, Site Compare and Multilingual QA tables turn into labelled cards on phones, so nothing scrolls sideways. An undone move shows the parent names instead of IDs.
+* Improved: The sidebar menu and the plugin header now follow one order by feature priority: Dashboard, All Terms (Create Term, Demo Generator, Auto Tagging, Term Fields), Data Manager, Register Taxonomy, Term Tools, Post Tools, More, then Add-ons, Settings and Account. Demo Generator now sits under All Terms in the sidebar.
+* Improved: The plugin header stays visible under the WordPress admin bar while you scroll, and looks the same on every plugin page.
+* Improved (Pro): Multilingual QA uses the same toolbar, table and pager as All Terms, with filters for severity, issue type and search, a total count, and 5, 10, 20 or 50 rows per page (10 by default).
+* Improved: Quality Audit and Term fields tables show 10 rows per page by default (10, 25, 50 or 100 to choose from).
+* Improved: The Demo Generator stats table has borders on every row and column.
+* Improved: Added translator comments and documented the remaining Plugin Check exceptions.
+* Notes: Undo in History works for edits made after this update; older entries stay record-only, as do bulk edits of more than 25 terms and descriptions over 2,000 characters. Merges, unused-term cleanups and imports are still undone on their own pages. Site Compare does not migrate or sync anything.
+* Notes: Edits made on the native WordPress term screen are not reviewed or recorded. Terms with more than 1,000 items or 200 child terms are deleted without a snapshot, and the review says so. Moving a term or renaming a parent does not need a redirect, because WordPress finds a term by its own slug; a redirect is saved only when a term's own slug changes.
 = 2.3.0 - 06/11/2026 =
 * Added: Post Order add-on (free, off by default). Type an order number for the posts of a category, rename titles in place, and move posts to the Trash. The Order field in the post editor fills in the next number for the chosen category.
 * Added: The `[taxocsie_ordered_posts]` shortcode and an Ordered Posts block list a category in its saved order.

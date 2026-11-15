@@ -37,7 +37,7 @@ class Assets
 		if ( ! is_string( $hook_suffix ) || false === strpos( $hook_suffix, TAXOCSIE_PLUGIN_SLUG ) ) {
 			return;
 		}
-		if ( false !== strpos( $hook_suffix, 'taxonomy-csv-import-export-unused' ) || false !== strpos( $hook_suffix, 'taxonomy-csv-import-export-redirects' ) ) {
+		if ( false !== strpos( $hook_suffix, 'taxonomy-csv-import-export-unused' ) || false !== strpos( $hook_suffix, 'taxonomy-csv-import-export-redirects' ) || false !== strpos( $hook_suffix, 'taxonomy-csv-import-export-all-terms' ) || false !== strpos( $hook_suffix, 'taxonomy-csv-import-export-history' ) || false !== strpos( $hook_suffix, 'taxonomy-csv-import-export-quality-audit' ) || false !== strpos( $hook_suffix, 'taxonomy-csv-import-export-site-compare' ) || false !== strpos( $hook_suffix, 'taxonomy-csv-import-export-multilingual-qa' ) ) {
 			wp_enqueue_style( 'taxocsie-term-care', TAXOCSIE_ASSETS_URI . '/css/term-care.css', array(), filemtime( TAXOCSIE_ASSETS_DIR_PATH . '/css/term-care.css' ) );
 		}
 
@@ -122,6 +122,7 @@ class Assets
 			'massUnsavedConfirm'   => __( 'Discard the unsaved term changes?', 'taxonomy-csv-import-export' ),
 			'massNoChanges'        => __( 'No term changes to save.', 'taxonomy-csv-import-export' ),
 			'massSaving'           => __( 'Saving term changes...', 'taxonomy-csv-import-export' ),
+				'massChecking'         => __( 'Checking URL changes...', 'taxonomy-csv-import-export' ),
 			/* translators: 1: current page, 2: total pages. */
 			'massPage'             => __( 'Page %1$d of %2$d', 'taxonomy-csv-import-export' ),
 		));

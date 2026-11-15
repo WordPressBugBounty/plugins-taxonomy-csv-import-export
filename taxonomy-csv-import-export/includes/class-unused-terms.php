@@ -145,6 +145,23 @@ final class UnusedTerms {
 		}
 		$entry['status'] = $deleted === count( $terms ) ? 'deleted' : 'partial';
 		update_option( 'taxocsie_unused_' . $token, $entry, false );
+		if ( $deleted > 0 ) {
+			$names = array();
+			foreach ( $entry['terms'] as $item ) {
+				if ( ! empty( $item['deleted'] ) ) {
+					$names[] = Helper::term_text( (string) $item['name'] );
+				}
+			}
+			TermAuditLog::record(
+				array(
+					'action'    => 'cleanup',
+					'taxonomy'  => $taxonomy,
+					'count'     => $deleted,
+					'names'     => array_slice( $names, 0, TermAuditLog::BULK_ROWS ),
+					'truncated' => count( $names ) > TermAuditLog::BULK_ROWS,
+				)
+			);
+		}
 		self::redirect( $entry['status'], array( 'taxonomy' => $taxonomy ) );
 	}
 
@@ -182,6 +199,15 @@ final class UnusedTerms {
 		$pending = array_filter( $entry['terms'], static function ( $item ) use ( $tax ) { return empty( $item['restored_id'] ) && ( ! empty( $item['deleted'] ) || ( ! empty( $item['id'] ) && ! get_term( (int) $item['id'], $tax->name ) ) ); } );
 		$entry['status'] = $pending ? 'restore_partial' : 'restored';
 		update_option( 'taxocsie_unused_' . $token, $entry, false );
+		if ( $restored > 0 ) {
+			TermAuditLog::record(
+				array(
+					'action'   => 'cleanup_restore',
+					'taxonomy' => $tax->name,
+					'count'    => $restored,
+				)
+			);
+		}
 		self::redirect( $restored ? $entry['status'] : 'restore_unavailable', array( 'taxonomy' => $tax->name ) );
 	}
 

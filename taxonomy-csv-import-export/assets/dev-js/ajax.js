@@ -434,6 +434,48 @@ jQuery(function ($) {
         }
 
         var $button = $(this).prop('disabled', true);
+        var releaseButton = function () {
+            $('#taxocsie-mass-status').text('');
+            $button.prop('disabled', Object.keys(massEditorState.dirty).length === 0);
+        };
+
+        // Ask the server what the slug changes do to archive URLs before anything is saved.
+        $('#taxocsie-mass-status').text(massEditorMessage('massChecking', 'Checking URL changes...'));
+        $.post(taxocsieData.ajaxUrl, {
+            action: 'taxocsie_mass_preview_terms',
+            nonce: taxocsieData.massTermEditorNonce,
+            taxonomy: massEditorState.taxonomy,
+            terms: JSON.stringify(changes)
+        }).done(function (preview) {
+            if (!preview || !preview.success) {
+                showTaxocsieNotification('error', preview && preview.data && preview.data.message ? preview.data.message : taxocsieData.error);
+                releaseButton();
+                return;
+            }
+            var conflicts = preview.data.conflicts || {};
+            var conflictIds = Object.keys(conflicts);
+            if (conflictIds.length) {
+                conflictIds.forEach(function (termId) {
+                    var $row = $('#taxocsie-mass-rows tr[data-term-id="' + termId + '"]');
+                    $row.addClass('is-error');
+                    $row.find('.taxocsie-mass-row-status').text(conflicts[termId]);
+                });
+                showTaxocsieNotification('warning', conflicts[conflictIds[0]]);
+                releaseButton();
+                return;
+            }
+            if (preview.data.needs_confirm && !window.confirm(preview.data.message)) {
+                releaseButton();
+                return;
+            }
+            saveMassChanges(changes, $button);
+        }).fail(function (xhr) {
+            showTaxocsieNotification('error', xhr.responseJSON && xhr.responseJSON.data && xhr.responseJSON.data.message ? xhr.responseJSON.data.message : taxocsieData.error);
+            releaseButton();
+        });
+    });
+
+    function saveMassChanges(changes, $button) {
         $('#taxocsie-mass-status').text(massEditorMessage('massSaving', 'Saving term changes...'));
         $.post(taxocsieData.ajaxUrl, {
             action: 'taxocsie_mass_update_terms',
@@ -469,7 +511,7 @@ jQuery(function ($) {
         }).always(function () {
             $button.prop('disabled', Object.keys(massEditorState.dirty).length === 0);
         });
-    });
+    }
 
     var orderState = null;
     var draggedOrderItem = null;
@@ -676,22 +718,36 @@ jQuery(function ($) {
         $('.is-drop-target').removeClass('is-drop-target');
         state.saving = true;
         renderOrder();
-        $.post(taxocsieData.ajaxUrl, {
-            action: 'taxocsie_move_term_parent', nonce: taxocsieData.termOrderingNonce,
-            taxonomy: state.taxonomy, term_id: termId, new_parent: newParent
-        }).done(function (response) {
-            if (!response || !response.success) {
-                showTaxocsieNotification('error', getNotificationText(response && response.data));
-                return;
-            }
-            state.terms = state.terms.filter(function (term) { return term.id !== termId; });
-            state.terms.forEach(function (term) { if (term.id === newParent) { term.has_children = true; } });
-            showTaxocsieNotification('success', taxocsieData.orderMoved);
-        }).fail(function () {
-            showTaxocsieNotification('error', taxocsieData.error);
-        }).always(function () {
+        var request = { nonce: taxocsieData.termOrderingNonce, taxonomy: state.taxonomy, term_id: termId, new_parent: newParent };
+        var finish = function () {
             state.saving = false;
             renderOrder();
+        };
+        // The server first says whether the move changes archive URLs; if so the user confirms before it happens.
+        $.post(taxocsieData.ajaxUrl, $.extend({ action: 'taxocsie_preview_term_move' }, request)).done(function (preview) {
+            if (!preview || !preview.success) {
+                showTaxocsieNotification('error', getNotificationText(preview && preview.data));
+                finish();
+                return;
+            }
+            if (preview.data.needs_confirm && !window.confirm(preview.data.message)) {
+                finish();
+                return;
+            }
+            $.post(taxocsieData.ajaxUrl, $.extend({ action: 'taxocsie_move_term_parent' }, request)).done(function (response) {
+                if (!response || !response.success) {
+                    showTaxocsieNotification('error', getNotificationText(response && response.data));
+                    return;
+                }
+                state.terms = state.terms.filter(function (term) { return term.id !== termId; });
+                state.terms.forEach(function (term) { if (term.id === newParent) { term.has_children = true; } });
+                showTaxocsieNotification('success', taxocsieData.orderMoved);
+            }).fail(function () {
+                showTaxocsieNotification('error', taxocsieData.error);
+            }).always(finish);
+        }).fail(function (xhr) {
+            showTaxocsieNotification('error', xhr.responseJSON && xhr.responseJSON.data && xhr.responseJSON.data.message ? xhr.responseJSON.data.message : taxocsieData.error);
+            finish();
         });
     }
     $('#taxocsie-order-list').on('dragover', '.taxocsie-order-into', function (event) {
@@ -2175,27 +2231,48 @@ jQuery(function ($) {
                     .append($button);
             });
 
+            // Optional: data-page-sizes="25,50,100" and data-page-size="25" choose the rows-per-page list.
+            var pageSizes = $.map(String($table.attr('data-page-sizes') || '').split(','), function (size) {
+                size = parseInt(size, 10);
+                return size > 0 ? size : null;
+            });
+            if (pageSizes.length) {
+                var defaultSize = parseInt($table.attr('data-page-size'), 10) || pageSizes[0];
+                var $sizeSelect = $toolbar.find('.taxocsie-table-per-page').empty();
+                $.each(pageSizes, function (_, size) {
+                    $sizeSelect.append($('<option></option>').val(size).text(size).prop('selected', size === defaultSize));
+                });
+            }
+
+            // Optional filter: a row with data-taxocsie-filtered="1" is left out of the total and the pages.
+            // Whoever sets the attribute triggers "taxocsie-table-refresh" on the table afterwards.
             function renderEnhancedTable() {
-                var $rows = $table.children('tbody').children('tr');
-                var total = $rows.length;
+                var $allRows = $table.children('tbody').children('tr');
                 var perPage = parseInt($toolbar.find('.taxocsie-table-per-page').val(), 10) || 10;
 
-                if (state.sortColumn !== null && total > 1) {
-                    var sortedRows = $rows.get().sort(function (rowA, rowB) {
-                        var valueA = $.trim($(rowA).children('td').eq(state.sortColumn).text()).toLowerCase();
-                        var valueB = $.trim($(rowB).children('td').eq(state.sortColumn).text()).toLowerCase();
-                        var comparison = valueA.localeCompare(valueB, undefined, { numeric: true, sensitivity: 'base' });
+                if (state.sortColumn !== null && $allRows.length > 1) {
+                    // data-sort on a cell overrides its text, so "High" can sort before "Low".
+                    var sortValue = function (row) {
+                        var $cell = $(row).children('td').eq(state.sortColumn);
+                        var explicit = $cell.attr('data-sort');
+                        return $.trim(explicit !== undefined ? explicit : $cell.text()).toLowerCase();
+                    };
+                    var sortedRows = $allRows.get().sort(function (rowA, rowB) {
+                        var comparison = sortValue(rowA).localeCompare(sortValue(rowB), undefined, { numeric: true, sensitivity: 'base' });
                         return state.sortDirection === 'asc' ? comparison : -comparison;
                     });
                     $table.children('tbody').append(sortedRows);
-                    $rows = $table.children('tbody').children('tr');
+                    $allRows = $table.children('tbody').children('tr');
                 }
 
+                var $rows = $allRows.not('[data-taxocsie-filtered="1"]');
+                var total = $rows.length;
                 var totalPages = Math.max(1, Math.ceil(total / perPage));
                 state.page = Math.min(Math.max(1, state.page), totalPages);
                 var start = (state.page - 1) * perPage;
 
-                $rows.hide().slice(start, start + perPage).show();
+                $allRows.hide();
+                $rows.slice(start, start + perPage).show();
 				if ($table.closest('.taxocsie-panel--demo-stats').length) {
 					$table.trigger('taxocsie-demo-page-changed');
 				}
@@ -2224,6 +2301,10 @@ jQuery(function ($) {
                 renderEnhancedTable();
             });
 
+            $table.on('taxocsie-table-refresh', function () {
+                state.page = 1;
+                renderEnhancedTable();
+            });
             $toolbar.on('change', '.taxocsie-table-per-page', function () {
                 state.page = 1;
                 renderEnhancedTable();
@@ -2272,8 +2353,8 @@ jQuery(function ($) {
             window.top.location.assign(url.toString());
         }
     }).on('submit', '#taxocsie-terms-bulk-form', function (event) {
-        var count = $('.taxocsie-all-terms .taxocsie-term-select:checked').length;
-        if (!count || !window.confirm($(this).attr('data-confirm').replace('%d', count))) {
+        // Submitting opens the impact review page; the server asks for confirmation there.
+        if (!$('.taxocsie-all-terms .taxocsie-term-select:checked').length) {
             event.preventDefault();
         }
     }).on('click', '.taxocsie-term-edit-toggle', function () {
@@ -2291,10 +2372,6 @@ jQuery(function ($) {
         var $row = $(this).closest('.taxocsie-term-edit-row');
         $row.prop('hidden', true);
         $('.taxocsie-term-edit-toggle[data-target="' + $row.attr('id') + '"]').attr('aria-expanded', 'false').trigger('focus');
-    }).on('submit', '.taxocsie-term-delete-form', function (event) {
-        if (!window.confirm($(this).attr('data-confirm'))) {
-            event.preventDefault();
-        }
     });
 
     renderTaxonomyTable();

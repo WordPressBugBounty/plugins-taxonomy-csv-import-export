@@ -1,10 +1,10 @@
 <?php
 
 /**
- * Plugin Name: WP Taxonomy Manager
+ * Plugin Name: WP Taxonomy Manager – CSV Import, Export & Bulk Term Tools
  * Plugin URI: https://wp-taxonomy-manager.com/
  * Description: Import, export, and manage WordPress taxonomies and terms with CSV. Supports hierarchical terms and custom taxonomies.
- * Version: 2.3.0
+ * Version: 2.4.0
  * Requires at least: 6.0
  * Requires PHP: 8.0
  * Author: Md. Rakib Hossen
@@ -28,12 +28,13 @@ if ( function_exists( 'wtmp_fs' ) ) {
     }
     // Action Scheduler must be registered before plugins_loaded. Its loader
     // selects the newest copy when another plugin also bundles the library.
-    $action_scheduler = __DIR__ . '/vendor/woocommerce/action-scheduler/action-scheduler.php';
-    if ( is_readable( $action_scheduler ) ) {
-        require_once $action_scheduler;
+    $taxocsie_action_scheduler = __DIR__ . '/vendor/woocommerce/action-scheduler/action-scheduler.php';
+    if ( is_readable( $taxocsie_action_scheduler ) ) {
+        require_once $taxocsie_action_scheduler;
     }
     // Keep plugin classes loadable when Composer's generated classmap is stale.
     require_once __DIR__ . '/includes/autoload.php';
+    // phpcs:disable WordPress.NamingConventions.PrefixAllGlobals -- Freemius expects the wtmp_fs accessor, the $wtmp_fs global and the wtmp_fs_loaded hook.
     /**
      * Do not remove this conditional. Freemius uses it to distinguish the
      * free and paid plugin builds and deactivate the other build safely.
@@ -96,6 +97,7 @@ if ( function_exists( 'wtmp_fs' ) ) {
         wtmp_fs();
         do_action( 'wtmp_fs_loaded' );
     }
+    // phpcs:enable WordPress.NamingConventions.PrefixAllGlobals
     if ( !function_exists( 'taxocsie_fs' ) ) {
         /**
          * Backward-compatible accessor used by the plugin's licensing adapter.
@@ -120,7 +122,7 @@ if ( function_exists( 'wtmp_fs' ) ) {
         }
 
         public function define_constants() {
-            define( 'TAXOCSIE_VERSION', '2.3.0' );
+            define( 'TAXOCSIE_VERSION', '2.4.0' );
             define( 'TAXOCSIE_PLUGIN_FILE', __FILE__ );
             define( 'TAXOCSIE_PLUGIN_SLUG', 'taxonomy-csv-import-export' );
             define( 'TAXOCSIE_ROOT_DIR_PATH', plugin_dir_path( __FILE__ ) );
@@ -171,9 +173,15 @@ if ( function_exists( 'wtmp_fs' ) ) {
             TaxoCSIE\TermCustomLinks::init();
             TaxoCSIE\TermRedirects::init();
             TaxoCSIE\UnusedTerms::init();
+            TaxoCSIE\TermDeleteReview::init();
+            TaxoCSIE\TermEditReview::init();
+            TaxoCSIE\TermSnapshot::init();
+            TaxoCSIE\GlobalSearch::init();
             TaxoCSIE\PostOrder::init();
             TaxoCSIE\PostOrderEditor::init();
             TaxoCSIE\ImportHistory::init();
+            TaxoCSIE\HistoryPage::init();
+            TaxoCSIE\QualityAudit::init();
             TaxoCSIE\SupportRequest::init();
             TaxoCSIE\Admin::init();
             TaxoCSIE\Menu::init();

@@ -156,6 +156,17 @@ final class ImportHistory {
 		}
 		unset( $entry );
 		update_option( self::OPTION, $jobs, false );
+		if ( $removed > 0 ) {
+			TermAuditLog::record(
+				array(
+					'action'   => 'import_undo',
+					'taxonomy' => (string) $job['taxonomy'],
+					'count'    => $removed,
+					'kept'     => $kept,
+					'file'     => TermAuditLog::shorten( (string) ( $job['file'] ?? '' ), 80 ),
+				)
+			);
+		}
 
 		self::redirect( array( 'undo_status' => 'done', 'undo_removed' => $removed, 'undo_kept' => $kept ) );
 	}

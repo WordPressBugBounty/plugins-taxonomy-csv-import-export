@@ -109,6 +109,26 @@ body.wp-admin :is(
     overflow-x: auto;
 }
 
+/* All Terms: a line between every column, like the other full-grid tables. The card around it already has the outer border. */
+@media (min-width: 783px) {
+    body.wp-admin table.taxocsie-all-terms__table :is(th, td) {
+        border-right: 1px solid #dfe4ef !important;
+    }
+
+    body.wp-admin table.taxocsie-all-terms__table :is(th, td):last-child {
+        border-right: 0 !important;
+    }
+}
+/* Register Taxonomy: a line between every column of the registered taxonomies table. */
+@media (min-width: 783px) {
+    body.wp-admin #taxocsie-reg-panel table :is(th, td) {
+        border-right: 1px solid #dfe4ef !important;
+    }
+
+    body.wp-admin #taxocsie-reg-panel table :is(th, td):last-child {
+        border-right: 0 !important;
+    }
+}
 /* Demo Generator: keep taxonomy names readable beside compact statistics. */
 body.wp-admin .taxocsie-panel--demo-stats table.taxocsie-panel__table {
     min-width: 760px;
@@ -118,6 +138,26 @@ body.wp-admin .taxocsie-panel--demo-stats table.taxocsie-panel__table {
 body.wp-admin .taxocsie-panel--demo-stats table.taxocsie-panel__table thead th,
 body.wp-admin .taxocsie-panel--demo-stats table.taxocsie-panel__table tbody td {
     padding: 12px 14px;
+}
+
+/* Demo Generator: outer border plus a line between every row and column. */
+body.wp-admin .taxocsie-panel--demo-stats table.taxocsie-panel__table {
+    border: 1px solid #dfe4ef;
+    border-collapse: separate;
+    border-spacing: 0;
+}
+
+body.wp-admin .taxocsie-panel--demo-stats table.taxocsie-panel__table :is(th, td) {
+    border-right: 1px solid #dfe4ef !important;
+    border-bottom: 1px solid #dfe4ef !important;
+}
+
+body.wp-admin .taxocsie-panel--demo-stats table.taxocsie-panel__table :is(th, td):last-child {
+    border-right: 0 !important;
+}
+
+body.wp-admin .taxocsie-panel--demo-stats table.taxocsie-panel__table tbody tr:last-child td {
+    border-bottom: 0 !important;
 }
 
 body.wp-admin .taxocsie-panel--demo-stats table.taxocsie-panel__table :is(th, td):first-child {

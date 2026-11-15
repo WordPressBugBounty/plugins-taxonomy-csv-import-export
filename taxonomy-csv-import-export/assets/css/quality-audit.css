@@ -1,0 +1,683 @@
+/* Quality Audit page. Palette matches the shared table finish (table-ui.css). */
+
+.taxocsie-qa {
+	--qa-ink: #20243a;
+	--qa-text: #354159;
+	--qa-muted: #657187;
+	--qa-line: #dfe4ef;
+	--qa-soft: #f7f8fc;
+	--qa-brand: #5144bd;
+	--qa-brand-soft: #eae7ff;
+	--qa-high: #b42318;
+	--qa-high-bg: #fef3f2;
+	--qa-medium: #b54708;
+	--qa-medium-bg: #fffaeb;
+	--qa-low: #175cd3;
+	--qa-low-bg: #eff8ff;
+	--qa-good: #067647;
+	--qa-good-bg: #ecfdf3;
+
+	margin-right: 20px;
+	color: var(--qa-text);
+}
+
+.taxocsie-qa [hidden] {
+	display: none !important;
+}
+
+/* ---- Header and tabs ---- */
+.taxocsie-qa__head h1 {
+	margin: 18px 0 4px;
+	color: var(--qa-ink);
+	font-size: 24px;
+	font-weight: 700;
+}
+
+.taxocsie-qa__lead,
+.taxocsie-qa__intro {
+	max-width: 760px;
+	margin: 0 0 16px;
+	color: var(--qa-muted);
+	font-size: 14px;
+	line-height: 1.55;
+}
+
+.taxocsie-qa__tabs {
+	display: flex;
+	gap: 4px;
+	margin: 0 0 20px;
+	border-bottom: 1px solid var(--qa-line);
+	overflow-x: auto;
+}
+
+.taxocsie-qa__tab {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	margin-bottom: -1px;
+	padding: 10px 16px;
+	border-bottom: 2px solid transparent;
+	color: var(--qa-muted);
+	font-size: 14px;
+	font-weight: 600;
+	text-decoration: none;
+	white-space: nowrap;
+}
+
+.taxocsie-qa__tab:hover {
+	color: var(--qa-brand);
+}
+
+.taxocsie-qa__tab:focus-visible,
+.taxocsie-qa__tile:focus-visible {
+	outline: 2px solid #a69bed;
+	outline-offset: 2px;
+}
+
+.taxocsie-qa__tab.is-active {
+	border-bottom-color: var(--qa-brand);
+	color: var(--qa-brand);
+}
+
+.taxocsie-qa__pro {
+	display: inline-block;
+	padding: 1px 7px;
+	border-radius: 999px;
+	background: var(--qa-brand-soft);
+	color: var(--qa-brand);
+	font-size: 10px;
+	font-weight: 700;
+	letter-spacing: .05em;
+	text-transform: uppercase;
+}
+
+/* ---- Scan bar ---- */
+.taxocsie-qa__scanbar {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-end;
+	gap: 12px 20px;
+	margin: 0 0 16px;
+	padding: 14px 16px;
+	border: 1px solid var(--qa-line);
+	border-radius: 12px;
+	background: #fff;
+}
+
+.taxocsie-qa__scaninfo {
+	display: flex;
+	flex: 1 1 auto;
+	align-items: center;
+	gap: 6px;
+	margin: 0;
+	color: var(--qa-muted);
+	font-size: 13px;
+}
+
+.taxocsie-qa__scaninfo .dashicons {
+	width: 16px;
+	height: 16px;
+	font-size: 16px;
+}
+
+.taxocsie-qa__scanactions .button {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	min-height: 36px;
+	padding: 0 14px;
+	line-height: 1;
+}
+
+.taxocsie-qa__scanactions .button .dashicons {
+	flex: 0 0 auto;
+	width: 16px;
+	height: 16px;
+	margin: 0;
+	font-size: 16px;
+	line-height: 16px;
+	vertical-align: middle;
+}
+
+.taxocsie-qa__scanactions .button .dashicons::before {
+	display: block;
+	width: 16px;
+	height: 16px;
+	line-height: 16px;
+}
+
+/* ---- Fields (shared by the filter bar and the rules form) ---- */
+.taxocsie-qa__field {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+	min-width: 0;
+}
+
+.taxocsie-qa__field > label,
+.taxocsie-qa__field > legend,
+.taxocsie-qa__segment legend {
+	color: var(--qa-muted);
+	font-size: 11px;
+	font-weight: 700;
+	letter-spacing: .05em;
+	text-transform: uppercase;
+}
+
+.taxocsie-qa__field--grow {
+	flex: 1 1 240px;
+}
+
+.taxocsie-qa__field input[type="search"],
+.taxocsie-qa__field input[type="text"],
+.taxocsie-qa__field select,
+.taxocsie-qa__field textarea {
+	width: 100%;
+	max-width: 100%;
+	box-sizing: border-box;
+}
+
+.taxocsie-qa__check > label {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	color: var(--qa-text);
+	font-size: 13px;
+	font-weight: 500;
+	letter-spacing: 0;
+	text-transform: none;
+}
+
+.taxocsie-qa__unit {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	color: var(--qa-muted);
+	font-size: 13px;
+}
+
+/* ---- Severity tiles ---- */
+.taxocsie-qa__tiles {
+	display: grid;
+	grid-template-columns: repeat(4, minmax(0, 1fr));
+	gap: 12px;
+	margin: 0 0 16px;
+}
+
+.taxocsie-qa__tiles--static {
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.taxocsie-qa__tile {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: 2px;
+	padding: 14px 16px;
+	border: 1px solid var(--qa-line);
+	border-radius: 12px;
+	background: #fff;
+	color: var(--qa-text);
+	font: inherit;
+	text-align: left;
+	box-shadow: 0 2px 8px rgba(27, 35, 59, .04);
+}
+
+button.taxocsie-qa__tile {
+	cursor: pointer;
+}
+
+button.taxocsie-qa__tile:hover {
+	border-color: #c4cbe0;
+}
+
+.taxocsie-qa__tile-count {
+	color: var(--qa-ink);
+	font-size: 28px;
+	font-weight: 700;
+	line-height: 1.1;
+}
+
+.taxocsie-qa__tile-label {
+	color: var(--qa-muted);
+	font-size: 12px;
+	font-weight: 700;
+	letter-spacing: .05em;
+	text-transform: uppercase;
+}
+
+.taxocsie-qa__tile[aria-pressed="true"] {
+	border-color: var(--qa-brand);
+	box-shadow: 0 0 0 2px var(--qa-brand-soft);
+}
+
+.taxocsie-qa__tile.is-high .taxocsie-qa__tile-count {
+	color: var(--qa-high);
+}
+
+.taxocsie-qa__tile.is-medium .taxocsie-qa__tile-count {
+	color: var(--qa-medium);
+}
+
+.taxocsie-qa__tile.is-low .taxocsie-qa__tile-count {
+	color: var(--qa-low);
+}
+
+.taxocsie-qa__tile.is-good .taxocsie-qa__tile-count {
+	color: var(--qa-good);
+}
+
+.taxocsie-qa__good {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	margin: 0 0 16px;
+	padding: 10px 14px;
+	border-radius: 10px;
+	background: var(--qa-good-bg);
+	color: var(--qa-good);
+	font-weight: 600;
+}
+
+/* ---- Filter bar ---- */
+.taxocsie-qa__filters {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-end;
+	gap: 12px 16px;
+	margin: 0 0 8px;
+	padding: 14px 16px;
+	border: 1px solid var(--qa-line);
+	border-radius: 12px;
+	background: var(--qa-soft);
+}
+
+.taxocsie-qa__segment {
+	margin: 0;
+	padding: 0;
+	border: 0;
+}
+
+.taxocsie-qa__segment {
+	flex-direction: row;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 4px 14px;
+}
+
+.taxocsie-qa__segment legend {
+	float: left;
+	width: 100%;
+	padding: 0;
+	margin-bottom: 4px;
+}
+
+.taxocsie-qa__segment label {
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+	font-size: 13px;
+}
+
+.taxocsie-qa__reset {
+	align-self: center;
+	color: var(--qa-brand);
+	font-weight: 600;
+}
+
+.taxocsie-qa__result,
+.taxocsie-qa__status {
+	min-height: 20px;
+	margin: 0 0 8px;
+	color: var(--qa-muted);
+	font-size: 13px;
+}
+
+.taxocsie-qa__status {
+	min-height: 0;
+	color: var(--qa-ink);
+}
+
+.taxocsie-qa__status:not(:empty) {
+	min-height: 20px;
+	padding: 8px 12px;
+	border-radius: 8px;
+	background: var(--qa-brand-soft);
+}
+
+.taxocsie-qa__status:focus {
+	outline: none;
+}
+
+/* ---- Table ---- */
+.taxocsie-qa__tablewrap {
+	margin-top: 0;
+}
+
+.taxocsie-qa-badge {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	padding: 2px 10px;
+	border-radius: 999px;
+	background: var(--qa-low-bg);
+	color: var(--qa-low);
+	font-size: 12px;
+	font-weight: 700;
+	line-height: 1.6;
+	white-space: nowrap;
+}
+
+.taxocsie-qa-badge::before {
+	width: 6px;
+	height: 6px;
+	border-radius: 50%;
+	background: currentcolor;
+	content: "";
+}
+
+.taxocsie-qa-badge--high {
+	background: var(--qa-high-bg);
+	color: var(--qa-high);
+}
+
+.taxocsie-qa-badge--medium {
+	background: var(--qa-medium-bg);
+	color: var(--qa-medium);
+}
+
+.taxocsie-qa-badge--good {
+	background: var(--qa-good-bg);
+	color: var(--qa-good);
+}
+
+.taxocsie-qa-table .taxocsie-qa__term {
+	color: var(--qa-ink);
+	font-weight: 600;
+}
+
+.taxocsie-qa-table a.taxocsie-qa__term {
+	color: var(--qa-brand);
+	text-decoration: none;
+}
+
+.taxocsie-qa-table a.taxocsie-qa__term:hover {
+	text-decoration: underline;
+}
+
+.taxocsie-qa__id {
+	color: var(--qa-muted);
+	font-size: 12px;
+}
+
+.taxocsie-qa__fix {
+	color: var(--qa-muted);
+}
+
+.taxocsie-qa__actionlist {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px 12px;
+}
+
+.taxocsie-qa__toollink {
+	font-size: 13px;
+	text-decoration: none;
+	white-space: nowrap;
+}
+
+.taxocsie-qa__toollink:hover {
+	text-decoration: underline;
+}
+
+/* Sortable headers: the shared styles that colour these buttons only apply inside .taxocsie-wrap. */
+.taxocsie-qa .taxocsie-sortable-column button {
+	justify-content: flex-start;
+	padding-left: 0;
+	color: #536079;
+	text-transform: inherit;
+}
+
+.taxocsie-qa .taxocsie-sortable-column .dashicons,
+.taxocsie-qa .taxocsie-sortable-column[aria-sort="ascending"] .dashicons,
+.taxocsie-qa .taxocsie-sortable-column[aria-sort="descending"] .dashicons {
+	color: #7868d9;
+}
+
+.taxocsie-qa .taxocsie-sortable-column button:hover,
+.taxocsie-qa .taxocsie-sortable-column button:focus-visible {
+	background: var(--qa-brand-soft);
+	color: var(--qa-brand);
+	outline: 2px solid #a69bed;
+	outline-offset: 1px;
+}
+
+.taxocsie-qa .taxocsie-sortable-column[aria-sort="ascending"] button,
+.taxocsie-qa .taxocsie-sortable-column[aria-sort="descending"] button {
+	color: var(--qa-brand);
+}
+
+/* The shared table toolbar sits above the table inside the same card. */
+.taxocsie-qa__tablewrap .taxocsie-table-controls {
+	margin: 0;
+	border-bottom: 1px solid var(--qa-line);
+	border-radius: 12px 12px 0 0;
+}
+
+.taxocsie-qa__tablewrap {
+	border: 1px solid #cbd5e1;
+	border-radius: 12px;
+	overflow: hidden;
+	background: #fff;
+}
+
+/* A full grid on wide screens: a line between every column. Phones show cards instead. */
+@media (min-width: 783px) {
+	body.wp-admin .taxocsie-qa table.taxocsie-qa-table :is(th, td) {
+		border-right: 1px solid #dfe4ef !important;
+	}
+
+	body.wp-admin .taxocsie-qa table.taxocsie-qa-table :is(th, td):last-child {
+		border-right: 0 !important;
+	}
+
+	body.wp-admin .taxocsie-qa table.taxocsie-qa-table tbody tr:last-child td {
+		border-bottom: 0 !important;
+	}
+}
+
+.taxocsie-qa__ignore {
+	display: inline-block;
+	margin: 0;
+}
+
+.taxocsie-qa__ignore-btn {
+	color: var(--qa-muted);
+	font-size: 13px;
+}
+
+.taxocsie-qa-table tr.is-ignored td {
+	color: var(--qa-muted);
+}
+
+.taxocsie-qa-table tr.is-ignored .taxocsie-qa-badge {
+	filter: grayscale(1);
+	opacity: .7;
+}
+
+.taxocsie-qa-table tr.is-saving {
+	opacity: .55;
+	pointer-events: none;
+}
+
+/* ---- Empty states ---- */
+.taxocsie-qa__empty {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 6px;
+	padding: 36px 20px;
+	border: 1px dashed var(--qa-line);
+	border-radius: 12px;
+	background: #fff;
+	text-align: center;
+}
+
+.taxocsie-qa__empty .dashicons {
+	width: 40px;
+	height: 40px;
+	color: var(--qa-brand);
+	font-size: 40px;
+}
+
+.taxocsie-qa__empty.is-good .dashicons {
+	color: var(--qa-good);
+}
+
+.taxocsie-qa__empty h2 {
+	margin: 4px 0 0;
+	color: var(--qa-ink);
+	font-size: 18px;
+}
+
+.taxocsie-qa__empty p {
+	max-width: 420px;
+	margin: 0 0 8px;
+	color: var(--qa-muted);
+}
+
+/* ---- Rules ---- */
+.taxocsie-qa__active {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px 8px;
+	margin: 0 0 16px;
+}
+
+.taxocsie-qa__cards {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+	gap: 16px;
+	margin: 0 0 16px;
+}
+
+.taxocsie-qa__card {
+	display: flex;
+	flex-direction: column;
+	gap: 14px;
+	padding: 18px 20px;
+	border: 1px solid var(--qa-line);
+	border-radius: 12px;
+	background: #fff;
+	box-shadow: 0 2px 8px rgba(27, 35, 59, .04);
+}
+
+.taxocsie-qa__card h2 {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	margin: 0;
+	color: var(--qa-ink);
+	font-size: 16px;
+}
+
+.taxocsie-qa__card p {
+	margin: 0;
+	color: var(--qa-muted);
+}
+
+.taxocsie-qa__card.is-locked {
+	background: var(--qa-soft);
+}
+
+.taxocsie-qa__card .description {
+	margin: 4px 0 0;
+}
+
+.taxocsie-qa__savebar {
+	display: flex;
+	align-items: center;
+	gap: 16px;
+	margin: 0;
+}
+
+/* ---- Phones ---- */
+@media (max-width: 782px) {
+	.taxocsie-qa {
+		margin-right: 10px;
+	}
+
+	.taxocsie-qa__tiles,
+	.taxocsie-qa__tiles--static {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+
+	.taxocsie-qa__scanbar,
+	.taxocsie-qa__filters {
+		align-items: stretch;
+		flex-direction: column;
+	}
+
+	.taxocsie-qa__field--grow {
+		flex-basis: auto;
+	}
+
+	.taxocsie-qa__field input[type="search"],
+	.taxocsie-qa__field select {
+		min-height: 40px;
+	}
+
+	.taxocsie-qa__cards {
+		grid-template-columns: minmax(0, 1fr);
+	}
+
+	.taxocsie-qa__ignore-btn {
+		min-height: 32px;
+	}
+
+	/* Compact issue cards: severity and type share a line, and the labels that repeat the obvious are dropped. */
+	.taxocsie-qa .taxocsie-qa-table--audit tbody tr {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 2px 10px;
+		padding: 12px 12px 10px;
+	}
+
+	.taxocsie-qa .taxocsie-qa-table--audit tbody td {
+		width: 100%;
+		padding: 0;
+		border: 0 !important; /* The shared table finish draws a line under every cell. */
+	}
+
+	.taxocsie-qa .taxocsie-qa-table--audit tbody td:nth-child(1),
+	.taxocsie-qa .taxocsie-qa-table--audit tbody td:nth-child(2) {
+		flex: 0 0 auto;
+		width: auto;
+	}
+
+	.taxocsie-qa .taxocsie-qa-table--audit tbody td:nth-child(2) {
+		color: var(--qa-muted);
+		font-size: 12px;
+		font-weight: 600;
+	}
+
+	.taxocsie-qa .taxocsie-qa-table--audit tbody td:nth-child(3) {
+		margin-top: 4px;
+		font-size: 15px;
+	}
+
+	.taxocsie-qa .taxocsie-qa-table--audit tbody td:nth-child(5) {
+		font-size: 12px;
+	}
+
+	.taxocsie-qa .taxocsie-qa-table--audit tbody td:nth-child(6) {
+		margin-top: 8px;
+	}
+
+	.taxocsie-qa .taxocsie-qa-table--audit tbody td::before {
+		display: none;
+	}
+}
