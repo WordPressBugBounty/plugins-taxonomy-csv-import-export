@@ -118,6 +118,10 @@ class Admin
 		if ( $include_images ) {
 			$headers[] = 'image_source';
 		}
+		$include_keywords = AddonSettings::is_enabled( 'auto_links' );
+		if ( $include_keywords ) {
+			$headers[] = 'auto_link_keywords';
+		}
 		fputcsv( $output, $headers, ',', '"', '' );
 
 		foreach ($terms as $term) {
@@ -126,6 +130,9 @@ class Admin
 			$row = array( Helper::term_text( $term->name ), $term->slug, Helper::term_text( $term->description ), $parent_slug, TermCustomLinks::get( (int) $term->term_id ) );
 			if ( $include_images ) {
 				$row[] = TermImageManager::get_source( (int) $term->term_id, $taxonomy );
+			}
+			if ( $include_keywords ) {
+				$row[] = TermAutoLinkKeywords::to_cell( (int) $term->term_id );
 			}
 			fputcsv( $output, array_map( array( Helper::class, 'csv_safe_cell' ), $row ), ',', '"', '' );
 		}
@@ -180,10 +187,13 @@ class Admin
 			'custom_link'  => 'custom_link',
 			'custom_url'   => 'custom_link',
 			'term_link'    => 'custom_link',
+			'auto_link_keywords' => 'auto_link_keywords',
+			'keywords'     => 'auto_link_keywords',
+			'synonyms'     => 'auto_link_keywords',
 			'term_path'     => 'path',
 			'category_path' => 'path',
 		);
-		$destinations      = array( 'name', 'slug', 'description', 'parent_slug', 'image_source', 'custom_link', 'path' );
+		$destinations      = array( 'name', 'slug', 'description', 'parent_slug', 'image_source', 'custom_link', 'auto_link_keywords', 'path' );
 		$submitted_mapping = isset( $_POST['column_mapping'] ) && is_array( $_POST['column_mapping'] )
 			? wp_unslash( $_POST['column_mapping'] )
 			: array();
@@ -269,6 +279,7 @@ class Admin
 				'ancestors'    => $ancestors,
 				'image_source' => sanitize_text_field( $data['image_source'] ?? '' ),
 				'custom_link'  => sanitize_text_field( $data['custom_link'] ?? '' ),
+				'auto_link_keywords' => (string) ( $data['auto_link_keywords'] ?? '' ),
 			);
 		}
 		fclose( $handle ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose
@@ -424,6 +435,10 @@ class Admin
 						'message' => __( 'The custom link is not a valid HTTP or HTTPS URL.', 'taxonomy-csv-import-export' ),
 					);
 				}
+			}
+
+			if ( '' !== trim( $rows[ $row_index ]['auto_link_keywords'] ) ) {
+				TermAutoLinkKeywords::set( (int) $inserted['term_id'], $rows[ $row_index ]['auto_link_keywords'] );
 			}
 
 			$imported[] = array( $row_index, $sequence++, $display_row );

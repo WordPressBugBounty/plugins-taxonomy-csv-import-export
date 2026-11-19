@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <title>Auvrenth Health Monitor</title>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#e0384f"/>
+      <stop offset="1" stop-color="#5c0a1d"/>
+    </linearGradient>
+  </defs>
+  <rect width="256" height="256" fill="url(#bg)"/>
+  <!-- Brand mark from auvrenth-health-monitor/assets/images/menu-icon.svg: heart with a pulse line -->
+  <g transform="translate(28 30) scale(10)">
+    <path fill="#ffffff" fill-rule="evenodd" d="M10 16.72C9.22 16.09 3.59 12.34 2.81 8.59C2.19 5.63 4.06 3.44 6.56 3.44C8.13 3.44 9.38 4.38 10 5.63C10.63 4.38 11.88 3.44 13.44 3.44C15.94 3.44 17.81 5.63 17.19 8.59C16.41 12.34 10.78 16.09 10 16.72ZM4.5 9L6.88 9L8.11 6.55L9.95 6.68L11.19 10.39L11.61 9.55L12.5 9L15.5 9L15.5 11L13.12 11L11.89 13.45L10.05 13.32L8.81 9.61L8.39 10.45L7.5 11L4.5 11Z"/>
+  </g>
+</svg>

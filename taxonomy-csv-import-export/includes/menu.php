@@ -93,6 +93,8 @@ class Menu {
 			'offAction' => /* translators: %s: add-on name. */ __( 'Turn off %s', 'taxonomy-csv-import-export' ),
 			'saved' => __( 'Setting saved.', 'taxonomy-csv-import-export' ),
 			'error' => __( 'Could not save this setting. Please try again.', 'taxonomy-csv-import-export' ),
+			'serverError' => __( 'The site had an error and could not save this setting. Another plugin may be causing it. Reload the page and try again.', 'taxonomy-csv-import-export' ),
+			'networkError' => __( 'Could not reach the site. Check your connection and try again.', 'taxonomy-csv-import-export' ),
 			/* translators: %d: number of add-ons matching the search. */
 			'searchResult' => __( '%d add-on found.', 'taxonomy-csv-import-export' ),
 			/* translators: %d: number of add-ons matching the search. */
@@ -187,6 +189,9 @@ class Menu {
 			$base . '-duplicates',
 			$base . '-post-order',
 			$base . '-bulk-assign',
+			$base . '-auto-links',
+				$base . '-term-cloud',
+				$base . '-related-posts',
 		);
 	}
 
@@ -248,6 +253,10 @@ class Menu {
 			'ai' => __( 'AI Suggestions', 'taxonomy-csv-import-export' ),
 			'termTools' => __( 'Term Tools', 'taxonomy-csv-import-export' ),
 			'allTerms' => __( 'All Terms', 'taxonomy-csv-import-export' ),
+			'autoLinks' => __( 'Auto Links', 'taxonomy-csv-import-export' ),
+			'linkWords' => __( 'Link Words', 'taxonomy-csv-import-export' ),
+			'termCloud' => __( 'Term Cloud', 'taxonomy-csv-import-export' ),
+			'relatedPosts' => __( 'Related Posts', 'taxonomy-csv-import-export' ),
 			'toggleSubmenu' => __( 'Toggle submenu', 'taxonomy-csv-import-export' ),
 		) );
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only admin page routing.
@@ -294,6 +303,7 @@ class Menu {
 			array( 'slug' => $base, 'children' => array() ),
 			array( 'slug' => $base . '-all-terms', 'children' => array( $base . '-create', $base . '-demo', $base . '-auto-tagging', $base . '-auto-tagging-ai', $base . '-term-fields' ) ),
 			array( 'slug' => $base . '-manager', 'children' => array( $base . '-advanced-import', $base . '-remote-sync' ) ),
+			array( 'slug' => $base . '-auto-links', 'children' => array( $base . '-term-cloud', $base . '-related-posts' ) ),
 			array( 'slug' => $base . '-taxonomy', 'children' => array() ),
 			array( 'slug' => $base . '-addons', 'children' => array() ),
 			array( 'slug' => $base . '-settings', 'children' => array() ),
@@ -334,7 +344,7 @@ class Menu {
 											<a class="taxocsie-admin-navigation__link<?php echo $page === $base . '-auto-tagging-ai' ? ' is-active' : ''; ?>" href="<?php echo esc_url( admin_url( 'admin.php?page=' . $base . '-auto-tagging-ai' ) ); ?>" <?php echo $page === $base . '-auto-tagging-ai' ? 'aria-current="page"' : ''; ?>><?php esc_html_e( 'AI Suggestions', 'taxonomy-csv-import-export' ); ?></a>
 										</div>
 									<?php elseif ( $child !== $base . '-auto-tagging-ai' ) : ?>
-										<a class="taxocsie-admin-navigation__link<?php echo $page === $child ? ' is-active' : ''; ?>" href="<?php echo esc_url( admin_url( 'admin.php?page=' . $child ) ); ?>" <?php echo $page === $child ? 'aria-current="page"' : ''; ?>><?php echo esc_html( $pages[ $child ] ); ?></a>
+										<a class="taxocsie-admin-navigation__link<?php echo $page === $child ? ' is-active' : ''; ?>" href="<?php echo esc_url( admin_url( 'admin.php?page=' . $child ) ); ?>" <?php echo $page === $child ? 'aria-current="page"' : ''; ?>><?php echo esc_html( $base . '-auto-links' === $child ? __( 'Link Words', 'taxonomy-csv-import-export' ) : $pages[ $child ] ); ?></a>
 									<?php endif; ?>
 								<?php endforeach; ?>
 							</div>
@@ -1675,7 +1685,8 @@ class Menu {
 					'feature'      => 'advanced_csv_import',
 					'requires_acf' => true,
 					'url'          => admin_url( 'admin.php?page=taxocsie-term-meta-transfer' ),
-					'docs_url'     => 'https://wp-taxonomy-manager.com/docs/#meta-transfer',
+					// No page of its own yet; the Add-ons page describes it.
+					'docs_url'     => 'https://wp-taxonomy-manager.com/docs/add-ons/',
 				),
 				array(
 					'key'         => 'duplicate_terms',
@@ -1684,7 +1695,7 @@ class Menu {
 					'icon'        => 'dashicons-admin-page',
 					'feature'     => 'duplicate_term_merge',
 					'url'         => admin_url( 'admin.php?page=' . TAXOCSIE_PLUGIN_SLUG . '-duplicates' ),
-					'docs_url'    => 'https://wp-taxonomy-manager.com/docs/#duplicates',
+					'docs_url'    => 'https://wp-taxonomy-manager.com/docs/duplicate-terms-pro-add-on/',
 				),
 				array(
 					'key'         => 'remote_sync',
@@ -1693,7 +1704,7 @@ class Menu {
 					'icon'        => 'dashicons-update',
 					'feature'     => 'scheduled_remote_csv_sync',
 					'url'         => admin_url( 'admin.php?page=' . TAXOCSIE_PLUGIN_SLUG . '-remote-sync' ),
-					'docs_url'    => 'https://wp-taxonomy-manager.com/docs/#sync',
+					'docs_url'    => 'https://wp-taxonomy-manager.com/docs/remote-csv-sync-pro-add-on/',
 				),
 				array(
 					'key'                  => 'woocommerce',
@@ -1703,7 +1714,7 @@ class Menu {
 					'feature'              => 'dynamic_term_meta',
 					'requires_woocommerce' => true,
 					'url'                  => admin_url( 'admin.php?page=' . TAXOCSIE_PLUGIN_SLUG . '-term-fields' ),
-					'docs_url'             => 'https://wp-taxonomy-manager.com/docs/#woo',
+					'docs_url'             => 'https://wp-taxonomy-manager.com/docs/woocommerce-brands-swatches-pro-add-on/',
 				),
 				array(
 					'key'         => 'post_order',
@@ -1713,6 +1724,7 @@ class Menu {
 					'feature'     => 'post_ordering',
 					'free'        => true,
 					'url'         => admin_url( 'admin.php?page=' . TAXOCSIE_PLUGIN_SLUG . '-post-order' ),
+					'docs_url'    => 'https://wp-taxonomy-manager.com/docs/post-order-complete-user-guide/',
 				),
 				array(
 					'key'         => 'bulk_assign',
@@ -1732,6 +1744,15 @@ class Menu {
 					'url'         => admin_url( 'admin.php?page=' . TAXOCSIE_PLUGIN_SLUG . '-quality-audit' ),
 				),
 				array(
+					'key'         => 'auto_links',
+					'name'        => __( 'Auto Links & Term Cloud', 'taxonomy-csv-import-export' ),
+					'description' => __( 'Automatically link words in posts to their category, tag or custom term, or to URLs you choose, and show terms as a cloud or list, or related posts, with a shortcode, block or widget. Content is never rewritten: links are added when a post is shown.', 'taxonomy-csv-import-export' ),
+					'icon'        => 'dashicons-admin-links',
+					'feature'     => 'auto_links',
+					'free'        => true,
+					'url'         => admin_url( 'admin.php?page=' . TAXOCSIE_PLUGIN_SLUG . '-auto-links' ),
+					),
+					array(
 					'key'         => 'site_compare',
 					'name'        => __( 'Site Compare', 'taxonomy-csv-import-export' ),
 					'description' => __( 'Compare the taxonomies of two sites (for example staging and production) with an exported file: missing, extra, renamed and moved terms. Read-only, no connection between the sites.', 'taxonomy-csv-import-export' ),
@@ -1757,6 +1778,7 @@ class Menu {
 			'post_order'      => '-post-order',
 			'bulk_assign'     => '-bulk-assign',
 			'quality_audit'   => '-quality-audit',
+			'auto_links'      => '-auto-links',
 			'site_compare'    => '-site-compare',
 			'multilingual_qa' => '-multilingual-qa',
 		);
@@ -1824,12 +1846,12 @@ class Menu {
 							?>
 							<article class="taxocsie-addon-card" data-addon-search-text="<?php echo esc_attr( $name . ' ' . $description ); ?>"<?php echo $toggleable ? ' data-addon-card="' . esc_attr( $addon_key ) . '" data-requires-woocommerce="' . ( $needs_woo ? '1' : '0' ) . '" data-requires-acf="' . ( $needs_acf ? '1' : '0' ) . '"' : ''; ?>>
 								<div class="taxocsie-addon-card__header">
-									<span class="taxocsie-addon-card__icon">
+									<span class="taxocsie-addon-card__icon is-tile" data-tile="<?php echo esc_attr( '' !== $addon_key ? $addon_key : 'default' ); ?>">
 										<span class="dashicons <?php echo esc_attr( $icon ); ?>" aria-hidden="true"></span>
 									</span>
 								<?php if ( $toggleable && $unlocked ) : ?>
 									<div class="taxocsie-addon-card__status">
-										<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" data-addon-toggle-form data-addon-name="<?php echo esc_attr( $name ); ?>"<?php echo isset( $menu_suffixes[ $addon_key ] ) ? ' data-menu-slug="' . esc_attr( TAXOCSIE_PLUGIN_SLUG . $menu_suffixes[ $addon_key ] ) . '" data-menu-url="' . esc_url( $addon_url ) . '"' : ''; ?>>
+										<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" data-addon-toggle-form data-addon-name="<?php echo esc_attr( $name ); ?>"<?php echo isset( $menu_suffixes[ $addon_key ] ) ? ' data-menu-slug="' . esc_attr( TAXOCSIE_PLUGIN_SLUG . $menu_suffixes[ $addon_key ] ) . '" data-menu-url="' . esc_url( $addon_url ) . '"' . ( 'auto_links' === $addon_key ? ' data-menu-reload="1"' : '' ) : ''; ?>>
 											<input type="hidden" name="action" value="taxocsie_toggle_addon">
 											<input type="hidden" name="addon" value="<?php echo esc_attr( $addon_key ); ?>">
 											<input type="hidden" name="enabled" value="<?php echo $enabled ? '0' : '1'; ?>">
@@ -1908,6 +1930,7 @@ class Menu {
 				'name'        => __( 'Auvrenth Health Monitor', 'taxonomy-csv-import-export' ),
 				'description' => __( 'Read-only site health diagnostics, history and secure agency monitoring.', 'taxonomy-csv-import-export' ),
 				'icon'        => 'dashicons-heart',
+				'image'       => 'health-monitor.svg',
 			),
 			array(
 				'slug'        => 'auvrenth-text-to-speech-reader',
@@ -1915,6 +1938,7 @@ class Menu {
 				'name'        => __( 'Auvrenth Text-to-Speech Reader', 'taxonomy-csv-import-export' ),
 				'description' => __( 'Add a listen button to posts so visitors can hear them read aloud. No API key needed.', 'taxonomy-csv-import-export' ),
 				'icon'        => 'dashicons-controls-volumeon',
+				'image'       => 'text-to-speech-reader.svg',
 			),
 			array(
 				'slug'        => 'auvrenth-cod-profit-return-tracker',
@@ -1922,13 +1946,17 @@ class Menu {
 				'name'        => __( 'Auvrenth COD Profit & Return Tracker', 'taxonomy-csv-import-export' ),
 				'description' => __( 'See the real net profit of every WooCommerce COD order after product cost, courier charge, fees and returns.', 'taxonomy-csv-import-export' ),
 				'icon'        => 'dashicons-chart-line',
+				'image'       => 'cod-profit-return-tracker.svg',
 			),
 		);
 
 		/**
 		 * Filters the Auvrenth Studio plugins listed on the Add-ons page.
 		 *
-		 * @param array $plugins Plugin definitions (slug, text_domain, name, description, icon).
+		 * `image` is a file in assets/images/studio/ with the product's own icon;
+		 * `icon` is the Dashicon used when there is no image.
+		 *
+		 * @param array $plugins Plugin definitions (slug, text_domain, name, description, icon, image).
 		 */
 		$plugins = apply_filters( 'taxocsie_studio_plugins', $plugins );
 
@@ -1976,6 +2004,8 @@ class Menu {
 					$slug        = sanitize_key( $plugin['slug'] );
 					$domain      = isset( $plugin['text_domain'] ) ? (string) $plugin['text_domain'] : $slug;
 					$icon        = isset( $plugin['icon'] ) ? sanitize_html_class( $plugin['icon'] ) : 'dashicons-admin-plugins';
+					$image       = isset( $plugin['image'] ) && is_string( $plugin['image'] ) ? sanitize_file_name( $plugin['image'] ) : '';
+					$image_url   = '' !== $image && is_readable( TAXOCSIE_ASSETS_DIR_PATH . '/images/studio/' . $image ) ? TAXOCSIE_ASSETS_URI . '/images/studio/' . $image : '';
 					$plugin_file = $installed[ $domain ] ?? '';
 					$is_active   = '' !== $plugin_file && is_plugin_active( $plugin_file );
 					$action_url  = '';
@@ -1991,9 +2021,15 @@ class Menu {
 					?>
 					<article class="taxocsie-addon-card">
 						<div class="taxocsie-addon-card__header">
-							<span class="taxocsie-addon-card__icon">
-								<span class="dashicons <?php echo esc_attr( $icon ); ?>" aria-hidden="true"></span>
-							</span>
+							<?php if ( '' !== $image_url ) : ?>
+								<span class="taxocsie-addon-card__icon has-image">
+									<img src="<?php echo esc_url( $image_url ); ?>" alt="" width="44" height="44" loading="lazy" decoding="async">
+								</span>
+							<?php else : ?>
+								<span class="taxocsie-addon-card__icon">
+									<span class="dashicons <?php echo esc_attr( $icon ); ?>" aria-hidden="true"></span>
+								</span>
+							<?php endif; ?>
 							<?php if ( '' !== $plugin_file ) : ?>
 								<span class="taxocsie-studio__state<?php echo $is_active ? ' is-active' : ''; ?>"><?php echo esc_html( $is_active ? __( 'Active', 'taxonomy-csv-import-export' ) : __( 'Installed', 'taxonomy-csv-import-export' ) ); ?></span>
 							<?php endif; ?>

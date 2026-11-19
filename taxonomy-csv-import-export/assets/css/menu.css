@@ -5659,6 +5659,68 @@ table.taxocsie-enhanced-table:not(.taxocsie-panel__table) thead th {
     color: #ffa500;
 }
 
+/* Studio plugins show their own product icon: a rounded square, like on WordPress.org. */
+.taxocsie-addon-card__icon.has-image {
+    flex: 0 0 44px;
+    width: 44px;
+    height: 44px;
+    overflow: hidden;
+    border: 0;
+    border-radius: 10px;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, .12), 0 0 0 1px rgba(15, 23, 42, .06);
+}
+
+.taxocsie-addon-card__icon.has-image img {
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+
+/* Add-ons: a coloured product-style tile per add-on, matching the Studio icons. */
+.taxocsie-addon-card__icon.is-tile {
+    --tile-a: #64748b;
+    --tile-b: #334155;
+    position: relative;
+    flex: 0 0 44px;
+    width: 44px;
+    height: 44px;
+    overflow: hidden;
+    border: 0;
+    border-radius: 10px;
+    background: linear-gradient(135deg, var(--tile-a) 0%, var(--tile-b) 100%);
+    box-shadow: 0 1px 2px rgba(15, 23, 42, .12), 0 0 0 1px rgba(15, 23, 42, .06);
+    color: #fff;
+}
+
+/* Soft light in the top corner, like the Studio icons. */
+.taxocsie-addon-card__icon.is-tile::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(circle at 28% 22%, rgba(255, 255, 255, .28), rgba(255, 255, 255, 0) 60%);
+    pointer-events: none;
+}
+
+.taxocsie-addon-card__icon.is-tile .dashicons {
+    position: relative;
+    width: 22px;
+    height: 22px;
+    font-size: 22px;
+    line-height: 22px;
+    color: #fff;
+}
+
+.taxocsie-addon-card__icon[data-tile="acf"]             { --tile-a: #84cc16; --tile-b: #3f6212; }
+.taxocsie-addon-card__icon[data-tile="duplicate_terms"] { --tile-a: #a78bfa; --tile-b: #5b21b6; }
+.taxocsie-addon-card__icon[data-tile="remote_sync"]     { --tile-a: #60a5fa; --tile-b: #1e40af; }
+.taxocsie-addon-card__icon[data-tile="woocommerce"]     { --tile-a: #a46497; --tile-b: #5b2a55; }
+.taxocsie-addon-card__icon[data-tile="post_order"]      { --tile-a: #fbbf24; --tile-b: #b45309; }
+.taxocsie-addon-card__icon[data-tile="bulk_assign"]     { --tile-a: #f472b6; --tile-b: #9d174d; }
+.taxocsie-addon-card__icon[data-tile="quality_audit"]   { --tile-a: #34d399; --tile-b: #047857; }
+.taxocsie-addon-card__icon[data-tile="auto_links"]      { --tile-a: #818cf8; --tile-b: #3730a3; }
+.taxocsie-addon-card__icon[data-tile="site_compare"]    { --tile-a: #fb923c; --tile-b: #c2410c; }
+.taxocsie-addon-card__icon[data-tile="multilingual_qa"] { --tile-a: #22d3ee; --tile-b: #0e7490; }
+
 .taxocsie-addon-card__icon .dashicons {
     width: 19px;
     height: 19px;

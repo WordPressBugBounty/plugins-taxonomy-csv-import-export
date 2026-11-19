@@ -1076,6 +1076,7 @@ jQuery(function ($) {
 		[ 'parent_slug', taxocsieData.fieldParent ],
 		[ 'custom_link', taxocsieData.fieldLink ],
 		[ 'image_source', taxocsieData.fieldImage ],
+		[ 'auto_link_keywords', taxocsieData.fieldKeywords ],
 		[ 'path', taxocsieData.fieldPath ]
 	];
 	var columnHeaderAliases = {
@@ -1085,6 +1086,7 @@ jQuery(function ($) {
 		parent: 'parent_slug', parent_slug: 'parent_slug',
 		custom_link: 'custom_link', custom_url: 'custom_link', term_link: 'custom_link',
 		image: 'image_source', image_url: 'image_source', image_source: 'image_source',
+		auto_link_keywords: 'auto_link_keywords', keywords: 'auto_link_keywords', synonyms: 'auto_link_keywords',
 		term_path: 'path', category_path: 'path'
 	};
 

@@ -100,6 +100,7 @@ class Assets
 			'fieldParent'          => __('Parent slug', 'taxonomy-csv-import-export'),
 			'fieldLink'            => __('Custom link', 'taxonomy-csv-import-export'),
 			'fieldImage'           => __('Image source', 'taxonomy-csv-import-export'),
+			'fieldKeywords'        => __('Auto Links keywords', 'taxonomy-csv-import-export'),
 			'fieldPath'            => __('Term path (Parent > Child)', 'taxonomy-csv-import-export'),
 			'mappingNameOrPath'    => __('Map one CSV column to Name or Term path.', 'taxonomy-csv-import-export'),
 			'massChooseTaxonomy'   => __( 'Choose a taxonomy first.', 'taxonomy-csv-import-export' ),

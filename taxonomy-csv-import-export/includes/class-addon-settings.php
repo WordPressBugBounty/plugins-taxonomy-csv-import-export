@@ -21,12 +21,13 @@ final class AddonSettings {
 			'quality_audit'   => 'quality_audit_rules',
 			'site_compare'    => 'site_compare',
 			'multilingual_qa' => 'multilingual_qa',
+			'auto_links'      => 'auto_links',
 		);
 	}
 
 	/** Add-ons anyone can switch on; only some of their parts (like drag and drop) need Pro. */
 	public static function is_free( string $key ): bool {
-		return in_array( $key, array( 'post_order', 'quality_audit' ), true );
+		return in_array( $key, array( 'post_order', 'quality_audit', 'auto_links' ), true );
 	}
 
 	public static function is_supported( string $key ): bool {
@@ -34,7 +35,7 @@ final class AddonSettings {
 	}
 
 	/** Add-ons that stay off, with no menu or settings, until someone turns them on. */
-	private const OFF_BY_DEFAULT = array( 'acf', 'post_order', 'bulk_assign', 'quality_audit', 'site_compare', 'multilingual_qa' );
+	private const OFF_BY_DEFAULT = array( 'acf', 'post_order', 'bulk_assign', 'quality_audit', 'site_compare', 'multilingual_qa', 'auto_links' );
 
 	/** Older add-ons keep their current state; the newer ones start off. */
 	public static function is_enabled( string $key ): bool {

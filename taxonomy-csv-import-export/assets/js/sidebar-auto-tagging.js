@@ -99,6 +99,16 @@
         true
     );
     addGroup(
+        ['taxonomy-csv-import-export-auto-links', 'taxonomy-csv-import-export-term-cloud', 'taxonomy-csv-import-export-related-posts'],
+        labels.autoLinks || 'Auto Links',
+        {
+            'taxonomy-csv-import-export-auto-links': labels.linkWords || 'Link Words',
+            'taxonomy-csv-import-export-term-cloud': labels.termCloud || 'Term Cloud',
+            'taxonomy-csv-import-export-related-posts': labels.relatedPosts || 'Related Posts',
+        },
+        true
+    );
+    addGroup(
         [
             'taxocsie-term-meta-transfer',
             'taxocsie-term-maintenance',

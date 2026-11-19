@@ -134,6 +134,24 @@
 
 #adminmenu .wp-submenu li.taxocsie-sidebar-menu-group > ul.taxocsie-sidebar-menu-group__children > li > a {
     padding: 5px 6px;
+    border-radius: 3px;
+}
+
+/* Core draws a 4px bar on hovered/focused submenu links; in the tree it clashes with the
+   connector lines, so the connector itself shows the state instead. */
+#adminmenu .wp-submenu li.taxocsie-sidebar-menu-group > ul.taxocsie-sidebar-menu-group__children > li > a:hover,
+#adminmenu .wp-submenu li.taxocsie-sidebar-menu-group > ul.taxocsie-sidebar-menu-group__children > li > a:focus {
+    box-shadow: none;
+}
+
+#adminmenu .wp-submenu li.taxocsie-sidebar-menu-group > ul.taxocsie-sidebar-menu-group__children > li > a:focus-visible {
+    outline: 1px solid currentColor;
+    outline-offset: -1px;
+}
+
+#adminmenu .taxocsie-sidebar-menu-group__children > li:hover::before,
+#adminmenu .taxocsie-sidebar-menu-group__children > li:focus-within::before {
+    border-color: #72aee6;
 }
 
 @media screen and (max-width: 782px) {

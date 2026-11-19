@@ -6,7 +6,7 @@ Tags: csv import, csv export, taxonomy, custom taxonomy, bulk import
 Requires at least: 6.0
 Tested up to: 7.1
 Requires PHP: 8.0
-Stable tag: 2.4.0
+Stable tag: 2.5.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -14,7 +14,7 @@ Manage taxonomies and terms with CSV import/export, bulk editing, safe delete wi
 
 == Description ==
 
-**WP Taxonomy Manager** brings taxonomy setup, term maintenance, and CSV transfers into one WordPress admin workspace. Work with categories, tags, WooCommerce product taxonomies, and custom taxonomies that your account can manage. Optional add-ons, such as Post Order, are switched on from the Add-ons screen and stay hidden until you do.
+**WP Taxonomy Manager** brings taxonomy setup, term maintenance, and CSV transfers into one WordPress admin workspace. Work with categories, tags, WooCommerce product taxonomies, and custom taxonomies that your account can manage. Optional add-ons, such as Post Order and Auto Links & Term Cloud, are switched on from the Add-ons screen and stay hidden until you do.
 
 = Video tutorial =
 
@@ -56,6 +56,10 @@ https://www.youtube.com/watch?v=fFs29XtRRjA
 * **History with undo** - One list of term edits, bulk edits, moves, deletes, restores, merges and cleanups, with filters, a CSV download, and undo for edits and moves.
 * **Header search** - Press `/` or use the search button in the plugin header to find pages, settings, Data Manager actions and terms.
 * **Quality Audit add-on** - A read-only health check per taxonomy for duplicate names, broken hierarchy, unused and very large terms and more, with instant filters, a sortable table and ignore. Off by default; switch it on in Add-ons.
+* **Auto Links & Term Cloud add-on** - Off by default; switch it on in Add-ons. Set it up in four guided steps (Link words, Term cloud, Related posts, Check & results) with Back and Next and a Save button in one footer. Related posts and several sets of settings are Pro.
+* **Auto Links: link words** - Turn words in posts into links to their category, tag or custom term, or to keyword and URL pairs you choose. Links are added when a post is shown; post content is never rewritten. A five-step wizard groups the options (terms, content types, matching, limits, link behaviour, safe areas) and ends with a review you can edit step by step. Supports whole-word or word-beginning matching (useful for Bengali and other inflected languages), links per post and per target, minimum posts per term, new tab, nofollow, a CSS class and hover text, and links in excerpts, titles and chosen custom fields. Keep text unlinked by heading, HTML element, CSS class or ID, block or shortcode. Each post can always or never link, each term can be kept out, and terms can have extra keywords (on the term screen or in an `auto_link_keywords` CSV column).
+* **Auto Links: term cloud** - Show your most used terms with the `[taxocsie_term_cloud]` shortcode, the Term Cloud block or a classic widget. A builder on the page lets you pick the taxonomy, cloud or list, order, size, colours and counts, shows a live preview, and gives you the shortcode with a Copy button. Tick "Only terms of the current post" (or add `current_post="1"`) to show just the terms the post being read has.
+* **Auto Links: check & results** - See which links a post would get without changing anything, and optionally count clicks on the links (no visitor data is stored).
 
 = CSV fields =
 
@@ -81,6 +85,9 @@ Pro features require an eligible license or trial.
 * **Quality Audit rules and report** - Naming rules (longest name, capitalization, forbidden characters, required description and fields), a CSV report, and an optional weekly email with issue counts only.
 * **Site Compare add-on** - Download a taxonomy manifest on each site, upload the other site's file, and see missing, extra, renamed and moved terms. Read-only; the sites never connect.
 * **Multilingual QA add-on** - A read-only check of translated terms in WPML or Polylang: terms with no language, missing translations, mismatched parents, and differing descriptions or fields. Filter by severity, issue type or search, and page through the results.
+* **Auto Links: related posts** - Suggest posts that share the most terms, automatically after the content of chosen post types, or with the `[taxocsie_related_posts]` shortcode or the Related Posts block. Choose the heading, number of posts, taxonomies to match, featured image, date and excerpt length.
+* **Auto Links: several sets** - Keep more than one set of Auto Links settings, each with its own terms, content types and limits. Free includes one default set.
+* **Linked terms** - Link a term to other terms in the same taxonomy on its edit screen. When the term is added to a post, the linked terms are added too (A to B to C follows the chain). Links work one way, and removing a term never removes the ones it added.
 * **WooCommerce term visuals** - Show brand logos and global attribute color or image swatches when WooCommerce is active.
 
 = Who can use it? =
@@ -93,11 +100,6 @@ WP Taxonomy Manager is useful for site administrators moving term data between s
 2. Activate through the **Plugins** screen
 3. Open **WP Taxonomy** in the left admin menu
 
-[//]: # fs_premium_only_begin
-
-For Pro, install the premium package, then open **WP Taxonomy Manager → Activate License** to enter your key. After activation, that menu becomes **Account**. The premium tools appear inside the same plugin menu; Add-ons such as Post Order, Bulk Assign, Quality Audit, Site Compare, Multilingual QA, Duplicate Terms, Remote CSV Sync, and WooCommerce integration can be turned on or off from **Add-ons**. WooCommerce integration also requires an active WooCommerce plugin.
-
-[//]: # fs_premium_only_end
 
 == Screenshots ==
 
@@ -146,6 +148,9 @@ Often, yes. Deleting a term opens a review that shows the items using it, its ch
 = Where can I see what changed and undo it? =
 Open **WP Taxonomy > History**. It lists term edits, bulk edits, moves, deletes, restores, merges, cleanups and import undos, with filters and a CSV download. Edits, bulk edits and moves can be undone from there, but only if nothing has changed those terms since; otherwise nothing is written and you are told what changed.
 
+= Does Auto Links change my post content? =
+No. Auto Links adds links only when a post is shown, so the saved content stays as you wrote it. Switch the add-on off, or set a single post to never link, and the links are gone. Existing links, code, buttons, captions and form fields are never changed, and you can also keep headings, chosen HTML elements, CSS classes or IDs, blocks and shortcodes unlinked. Use **Auto Links > Check & results** to see which links a post would get before anyone visits it.
+
 = Does Multilingual QA change my translations? =
 No. Multilingual QA (Pro, off by default) is read-only. It reads WPML or Polylang through their public functions and lists terms with no language, missing translations, parents that do not match, and translations that differ in description or saved fields. You can filter the list by severity, issue type or text, and choose how many rows to show per page.
 = Can I create a custom taxonomy without writing code? =
@@ -172,6 +177,9 @@ Only when Pro AI suggestions are turned on, up to 6,000 characters from the post
 
 == Upgrade Notice ==
 
+= 2.5.0 =
+Adds the free Auto Links & Term Cloud add-on (off by default): link words in posts to your terms and show a term cloud, set up in four guided steps. Pro adds related posts and several sets of settings. Post content is never rewritten.
+
 = 2.4.0 =
 Deleting, renaming or moving a term now shows its impact first, and deleted terms can be restored. Adds History with undo, header search, and the Quality Audit, Site Compare and Multilingual QA add-ons (off by default). Back up term data before bulk changes.
 
@@ -197,6 +205,28 @@ Adds safer term maintenance and transfer tools, import presets, unused-term clea
 Adds term management and Pro workflows, refreshes translations, and strengthens CSV and permission handling.
 
 == Changelog ==
+
+= 2.5.0 - 19/11/2026 =
+* Added: Auto Links & Term Cloud add-on (free, off by default). Turns words in posts into links to their category, tag or custom term, or to keyword and URL pairs you choose. Links are added when a post is shown; post content is never rewritten. Existing links, code, buttons, captions and form fields are never changed.
+* Added: Auto Links matching for whole words or word beginnings (for Bengali and other inflected languages), limits per post and per target, minimum posts per term, shortest term name, letter case, new tab, nofollow, an extra CSS class, hover text, and links in excerpts, titles and chosen custom fields.
+* Added: Keep text unlinked by heading, HTML element, CSS class or ID, block or shortcode. Each post can follow the settings, always link or never link, and each term can be kept out.
+* Added: Extra keywords per term (synonyms, plurals, another language) on the term screen and in an `auto_link_keywords` CSV column.
+* Added (Pro): Several sets of Auto Links settings, each with its own terms, content types and limits. Text one set links is not linked again by the next. The free plugin keeps one default set.
+* Added: Check & results shows which links a post would get without changing anything, and optional click counts list the most clicked links (no visitor data, IP addresses or cookies).
+* Added: Term Cloud with the `[taxocsie_term_cloud]` shortcode, the Term Cloud block and a classic widget: cloud or list, colour gradient, size scale, counts, minimum posts, include or leave out terms, top-level or child terms, post type and last-days filters, and your saved term order.
+* Added: Term Cloud option "Only terms of the current post" (`current_post="1"`, a block toggle and a widget checkbox) shows just the terms the post being read has. It still honours the term limit, minimum posts, include and leave-out options, and prints nothing outside a post.
+* Added (Pro): Linked terms. Link a term to other terms in its taxonomy on the term screen; adding the term to a post adds the linked terms too, following chains such as A to B to C. Links work one way and removing a term never removes the terms it added.
+* Added: Term Cloud builder in the admin: pick the options, see a live preview, and copy the matching shortcode with one click.
+* Added (Pro): Related posts by shared terms, automatically after the content of chosen post types, or with the `[taxocsie_related_posts]` shortcode or the Related Posts block, with heading, number of posts, taxonomies to match, featured image, date and excerpt.
+* Improved: Auto Links is set up in four steps (Link words, Term cloud, Related posts, Check & results). Every step shares one heading, a step bar that shows which features are on, and one footer with Back, the step's Save button and Next. Leaving a step with unsaved changes asks first.
+* Improved: The Link words wizard has Back and Next above the steps, options grouped under clear titles (Terms, Your own keywords, Content types, Word matching, Limits, Link behaviour, Safe areas) with advanced options in collapsible groups, and a review grouped by step with an Edit button for each.
+* Improved: Related Posts settings use a main switch, pill buttons for content types and taxonomies (no slugs to type), help text under each field, and a primary Save button.
+* Improved: Add-on cards show a coloured icon for each add-on, and the Auvrenth Studio cards show each product's own icon.
+* Improved: Documentation links on the add-on cards open the matching page on wp-taxonomy-manager.com (Duplicate Terms, Remote CSV Sync, WooCommerce Brands & Swatches, Post Order, and the Add-ons page for ACF Term Fields). Before, they pointed to sections of the docs index that do not exist.
+* Fixed: If the site returns an error page while an add-on is switched on or off (for example a PHP error in another plugin), the card now says the site had an error instead of showing "Unexpected token '<' ... is not valid JSON". A network failure has its own message, and the switch stays as it was.
+* Fixed: Hovering a link in a sidebar menu group (such as Auto Links) no longer shows a tall bar over the group's tree lines.
+* Fixed: On phones the Auto Links footer stays at the end of the page instead of covering the screen.
+* Notes: Related posts, the Term Cloud and links follow your page cache, so a cached page shows the old links until the cache is cleared. Keywords per term are not carried by Pro Advanced Import, XLSX/JSON or Term Meta Transfer.
 
 = 2.4.0 - 14/11/2026 =
 * Added: Deleting a term, or several at once, opens a review first. It shows how many posts, products and other items use the term, which items would be left without a term, what happens to child terms, which archive URL stops working, and example items. Nothing is deleted until you confirm; terms with content or child terms also need DELETE typed. The default term is protected.

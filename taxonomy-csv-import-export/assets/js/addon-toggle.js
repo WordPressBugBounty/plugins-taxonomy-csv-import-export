@@ -71,6 +71,11 @@
         if (!slug) {
             return;
         }
+        // This add-on owns a group of pages, so the sidebar is rebuilt by reloading once the setting is saved.
+        if (form.dataset.menuReload) {
+            window.setTimeout(() => window.location.reload(), 700);
+            return;
+        }
         const menu = document.querySelector('#toplevel_page_taxonomy-csv-import-export .wp-submenu');
         if (!menu) {
             return;
@@ -134,12 +139,26 @@
         feedback.textContent = '';
         feedback.classList.remove('is-error');
         try {
-            const response = await fetch(taxocsieAddonToggle.ajaxUrl, {
-                method: 'POST',
-                credentials: 'same-origin',
-                body: new FormData(form)
-            });
-            const result = await response.json();
+            let response;
+            try {
+                response = await fetch(taxocsieAddonToggle.ajaxUrl, {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    body: new FormData(form)
+                });
+            } catch (networkError) {
+                throw new Error(taxocsieAddonToggle.networkError || taxocsieAddonToggle.error);
+            }
+            // A PHP fatal error (from any plugin) returns an HTML page, not JSON. Show a clear message instead of the parser error.
+            let result = null;
+            try {
+                result = JSON.parse(await response.text());
+            } catch (parseError) {
+                result = null;
+            }
+            if (!result || typeof result !== 'object') {
+                throw new Error(taxocsieAddonToggle.serverError || taxocsieAddonToggle.error);
+            }
             if (!response.ok || !result.success) {
                 throw new Error(result.data && result.data.message ? result.data.message : taxocsieAddonToggle.error);
             }
