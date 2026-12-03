@@ -99,7 +99,6 @@ final class FreemiusOptin {
 			if ( ! self::matches_account( $sdk, $email ) ) {
 				self::redirect( 'error' );
 			}
-
 		} catch ( \Throwable $throwable ) {
 			self::redirect( 'error' );
 		}

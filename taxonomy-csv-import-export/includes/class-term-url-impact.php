@@ -83,28 +83,28 @@ final class TermUrlImpact {
 		$embeds       = ( $changed || $descendants_changed ) && self::permalink_embeds_term( $taxonomy );
 		// A redirect only helps when the term's own slug changes: the old URL is then a 404. When just the parent
 		// path changes, WordPress still finds the term by its own slug, so the old URL keeps working.
-		$redirect     = $slug_changed && $changed && '' !== TermRedirects::term_path( (int) $term->term_id, $taxonomy );
+		$redirect = $slug_changed && $changed && '' !== TermRedirects::term_path( (int) $term->term_id, $taxonomy );
 
 		return array(
-			'term_id'              => (int) $term->term_id,
-			'taxonomy'             => $taxonomy,
-			'name'                 => $term->name,
-			'old_slug'             => $term->slug,
-			'new_slug'             => $new_slug,
-			'old_parent'           => (int) $term->parent,
-			'new_parent'           => $new_parent,
-			'old_url'              => $old_url,
-			'new_url'              => $new_url,
-			'changed'              => $changed,
-			'urls_change'          => $changed || $descendants_changed,
-			'conflict'             => $conflict,
-			'descendants'          => count( $descendants ),
-			'descendants_changed'  => $descendants_changed,
-			'descendant_sample'    => $sample,
-			'slug_changed'         => $slug_changed,
-			'redirect'             => $redirect,
-			'content_urls'         => $embeds,
-			'relationships'        => $embeds ? self::relationship_count( $term ) : 0,
+			'term_id'             => (int) $term->term_id,
+			'taxonomy'            => $taxonomy,
+			'name'                => $term->name,
+			'old_slug'            => $term->slug,
+			'new_slug'            => $new_slug,
+			'old_parent'          => (int) $term->parent,
+			'new_parent'          => $new_parent,
+			'old_url'             => $old_url,
+			'new_url'             => $new_url,
+			'changed'             => $changed,
+			'urls_change'         => $changed || $descendants_changed,
+			'conflict'            => $conflict,
+			'descendants'         => count( $descendants ),
+			'descendants_changed' => $descendants_changed,
+			'descendant_sample'   => $sample,
+			'slug_changed'        => $slug_changed,
+			'redirect'            => $redirect,
+			'content_urls'        => $embeds,
+			'relationships'       => $embeds ? self::relationship_count( $term ) : 0,
 		);
 	}
 
@@ -162,7 +162,7 @@ final class TermUrlImpact {
 
 	/** Path part of a URL, for compact display. */
 	private static function path( string $url ): string {
-		$path = (string) wp_parse_url( $url, PHP_URL_PATH );
+		$path  = (string) wp_parse_url( $url, PHP_URL_PATH );
 		$query = (string) wp_parse_url( $url, PHP_URL_QUERY );
 
 		return '' !== $path ? $path . ( '' !== $query ? '?' . $query : '' ) : $url;
@@ -212,7 +212,7 @@ final class TermUrlImpact {
 			return array( $new_slug );
 		}
 		if ( $new_parent === (int) $term->parent ) {
-			$chain                    = self::chain( $term );
+			$chain                        = self::chain( $term );
 			$chain[ count( $chain ) - 1 ] = $new_slug;
 
 			return $chain;

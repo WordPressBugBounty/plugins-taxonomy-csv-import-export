@@ -3,11 +3,12 @@
 
 namespace TaxoCSIE;
 
-if ( ! defined( 'ABSPATH' ) ) { exit; }
+if ( ! defined( 'ABSPATH' ) ) {
+	exit; }
 
 final class ReviewPrompt {
 	private const META_DISMISSED = 'taxocsie_review_prompt_dismissed';
-	private const META_SNOOZE = 'taxocsie_review_prompt_snooze_until';
+	private const META_SNOOZE    = 'taxocsie_review_prompt_snooze_until';
 
 	public static function init(): void {
 		add_action( 'admin_notices', array( __CLASS__, 'render' ) );
@@ -16,7 +17,8 @@ final class ReviewPrompt {
 
 	public static function render(): void {
 		$page = isset( $_GET['page'] ) ? sanitize_key( wp_unslash( $_GET['page'] ) ) : '';
-		if ( ! current_user_can( 'manage_options' ) || 0 !== strpos( $page, TAXOCSIE_PLUGIN_SLUG ) || ! self::eligible() ) { return; }
+		if ( ! current_user_can( 'manage_options' ) || 0 !== strpos( $page, TAXOCSIE_PLUGIN_SLUG ) || ! self::eligible() ) {
+			return; }
 		$url = admin_url( 'admin-post.php?action=taxocsie_review_prompt' );
 		?>
 		<div class="notice notice-info taxocsie-review-prompt">
@@ -33,7 +35,8 @@ final class ReviewPrompt {
 	}
 
 	public static function handle(): void {
-		if ( ! current_user_can( 'manage_options' ) ) { wp_die( esc_html__( 'Access denied.', 'taxonomy-csv-import-export' ), '', array( 'response' => 403 ) ); }
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( esc_html__( 'Access denied.', 'taxonomy-csv-import-export' ), '', array( 'response' => 403 ) ); }
 		check_admin_referer( 'taxocsie_review_prompt' );
 		$choice = isset( $_GET['choice'] ) ? sanitize_key( wp_unslash( $_GET['choice'] ) ) : '';
 		if ( 'later' === $choice ) {
@@ -55,9 +58,10 @@ final class ReviewPrompt {
 
 	private static function eligible(): bool {
 		$user_id = get_current_user_id();
-		if ( get_user_meta( $user_id, self::META_DISMISSED, true ) || time() < (int) get_user_meta( $user_id, self::META_SNOOZE, true ) ) { return false; }
+		if ( get_user_meta( $user_id, self::META_DISMISSED, true ) || time() < (int) get_user_meta( $user_id, self::META_SNOOZE, true ) ) {
+			return false; }
 		$installed = (int) get_option( 'taxocsie_installed', 0 );
-		$aged = $installed > 0 && time() >= $installed + ( 7 * DAY_IN_SECONDS );
+		$aged      = $installed > 0 && time() >= $installed + ( 7 * DAY_IN_SECONDS );
 		return $aged || 3 <= (int) get_option( 'taxocsie_successful_imports', 0 );
 	}
 }

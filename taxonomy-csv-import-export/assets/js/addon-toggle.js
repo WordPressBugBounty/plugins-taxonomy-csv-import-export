@@ -108,6 +108,7 @@
         const name = form.dataset.addonName;
         const needsWoo = card.dataset.requiresWoocommerce === '1';
         const needsAcf = card.dataset.requiresAcf === '1';
+        const needsMcp = card.dataset.requiresMcp === '1';
         input.value = enabled ? '0' : '1';
         button.classList.toggle('is-on', enabled);
         button.setAttribute('aria-pressed', enabled ? 'true' : 'false');
@@ -116,9 +117,10 @@
         card.querySelector('[data-addon-off]').hidden = enabled;
         card.querySelector('[data-addon-needs-woo]').hidden = !enabled || !needsWoo;
         card.querySelector('[data-addon-needs-acf]').hidden = !enabled || !needsAcf;
+        card.querySelector('[data-addon-needs-mcp]').hidden = !enabled || !needsMcp;
         const open = card.querySelector('[data-addon-open]');
         if (open) {
-            open.hidden = !enabled || needsWoo || needsAcf;
+            open.hidden = !enabled || needsWoo || needsAcf || needsMcp;
         }
         updateMenu(form, enabled);
     }

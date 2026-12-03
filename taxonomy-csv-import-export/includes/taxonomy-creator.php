@@ -13,7 +13,7 @@ class TaxonomyCreator {
 	public static function init() {
 		$self = new self();
 		add_action( 'init', array( $self, 'register_saved_taxonomies' ), 5 );
-		add_action( 'wp_ajax_taxocsie_save_taxonomy',   array( $self, 'handle_ajax_save_taxonomy' ) );
+		add_action( 'wp_ajax_taxocsie_save_taxonomy', array( $self, 'handle_ajax_save_taxonomy' ) );
 		add_action( 'wp_ajax_taxocsie_delete_taxonomy', array( $self, 'handle_ajax_delete_taxonomy' ) );
 		add_action( 'wp_ajax_taxocsie_delete_taxonomies', array( $self, 'handle_ajax_delete_taxonomies' ) );
 	}
@@ -71,7 +71,7 @@ class TaxonomyCreator {
 			wp_send_json_error( __( 'Please select at least one post type.', 'taxonomy-csv-import-export' ) );
 		}
 
-		$saved = get_option( self::OPTION_KEY, array() );
+		$saved   = get_option( self::OPTION_KEY, array() );
 		$is_edit = ! empty( $original_slug );
 
 		if ( $is_edit && ! isset( $saved[ $original_slug ] ) ) {
@@ -98,16 +98,18 @@ class TaxonomyCreator {
 
 		update_option( self::OPTION_KEY, $saved );
 
-		wp_send_json_success( array(
-			'slug'           => $slug,
-			'original_slug'  => $original_slug,
-			'label'          => $label,
-			'singular_label' => $singular_label ?: $label,
-			'description'    => $description,
-			'hierarchical'   => $hierarchical,
-			'post_types'     => $post_types,
-			'updated'        => $is_edit,
-		) );
+		wp_send_json_success(
+			array(
+				'slug'           => $slug,
+				'original_slug'  => $original_slug,
+				'label'          => $label,
+				'singular_label' => $singular_label ?: $label,
+				'description'    => $description,
+				'hierarchical'   => $hierarchical,
+				'post_types'     => $post_types,
+				'updated'        => $is_edit,
+			)
+		);
 	}
 
 	public function handle_ajax_delete_taxonomy() {

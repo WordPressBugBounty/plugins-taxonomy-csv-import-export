@@ -90,23 +90,28 @@ final class TermQueryFilters {
 
 		$name       = self::lower( $filters['name'] );
 		$name_match = $filters['name_match'];
-		return array_values( array_filter( $terms, static function ( $term ) use ( $filters, $name, $name_match ) {
-			if ( '' !== $name ) {
-				$term_name = self::lower( (string) $term->name );
-				$position  = false !== strpos( $term_name, $name ) ? strpos( $term_name, $name ) : false;
-				if ( false === $position || ( 'prefix' === $name_match && 0 !== $position ) ) {
-					return false;
+		return array_values(
+			array_filter(
+				$terms,
+				static function ( $term ) use ( $filters, $name, $name_match ) {
+					if ( '' !== $name ) {
+						$term_name = self::lower( (string) $term->name );
+						$position  = false !== strpos( $term_name, $name ) ? strpos( $term_name, $name ) : false;
+						if ( false === $position || ( 'prefix' === $name_match && 0 !== $position ) ) {
+							return false;
+						}
+					}
+					$count = (int) $term->count;
+					if ( null !== $filters['count_min'] && $count < $filters['count_min'] ) {
+						return false;
+					}
+					if ( null !== $filters['count_max'] && $count > $filters['count_max'] ) {
+						return false;
+					}
+					return true;
 				}
-			}
-			$count = (int) $term->count;
-			if ( null !== $filters['count_min'] && $count < $filters['count_min'] ) {
-				return false;
-			}
-			if ( null !== $filters['count_max'] && $count > $filters['count_max'] ) {
-				return false;
-			}
-			return true;
-		} ) );
+			)
+		);
 	}
 
 	private static function lower( string $value ): string {

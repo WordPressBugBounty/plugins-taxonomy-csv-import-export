@@ -79,16 +79,20 @@ final class SupportRequest {
 		$script = TAXOCSIE_ASSETS_DIR_PATH . '/js/support.js';
 		wp_enqueue_style( 'taxocsie-support', TAXOCSIE_ASSETS_URI . '/css/support.css', array(), (string) filemtime( $style ) );
 		wp_enqueue_script( 'taxocsie-support', TAXOCSIE_ASSETS_URI . '/js/support.js', array(), (string) filemtime( $script ), true );
-		wp_localize_script( 'taxocsie-support', 'taxocsieSupport', array(
-			'ajaxUrl'     => admin_url( 'admin-ajax.php' ),
-			'contactUrl'  => self::contact_url(),
-			'send'        => __( 'Send question', 'taxonomy-csv-import-export' ),
-			'sending'     => __( 'Sending...', 'taxonomy-csv-import-export' ),
-			'error'       => __( 'Your question could not be sent. Please try again later.', 'taxonomy-csv-import-export' ),
-			'contactLink' => __( 'Use the contact page instead', 'taxonomy-csv-import-export' ),
-			/* translators: 1: characters typed, 2: character limit. */
-			'count'       => __( '%1$d / %2$d', 'taxonomy-csv-import-export' ),
-		) );
+		wp_localize_script(
+			'taxocsie-support',
+			'taxocsieSupport',
+			array(
+				'ajaxUrl'     => admin_url( 'admin-ajax.php' ),
+				'contactUrl'  => self::contact_url(),
+				'send'        => __( 'Send question', 'taxonomy-csv-import-export' ),
+				'sending'     => __( 'Sending...', 'taxonomy-csv-import-export' ),
+				'error'       => __( 'Your question could not be sent. Please try again later.', 'taxonomy-csv-import-export' ),
+				'contactLink' => __( 'Use the contact page instead', 'taxonomy-csv-import-export' ),
+				/* translators: 1: characters typed, 2: character limit. */
+				'count'       => __( '%1$d / %2$d', 'taxonomy-csv-import-export' ),
+			)
+		);
 	}
 
 	/** Headset support icon; static markup with no user data. */
@@ -194,7 +198,7 @@ final class SupportRequest {
 	 * @return array|\WP_Error Clean values, or the first problem found.
 	 */
 	public static function validate( array $raw ) {
-		$email   = isset( $raw['email'] ) && is_string( $raw['email'] ) ? sanitize_email( $raw['email'] ) : '';
+		$email = isset( $raw['email'] ) && is_string( $raw['email'] ) ? sanitize_email( $raw['email'] ) : '';
 		// Browsers submit textarea line breaks as CRLF; keep plain LF for the email body.
 		$message = isset( $raw['message'] ) && is_string( $raw['message'] ) ? trim( str_replace( "\r\n", "\n", sanitize_textarea_field( $raw['message'] ) ) ) : '';
 		$topic   = isset( $raw['topic'] ) && is_string( $raw['topic'] ) ? sanitize_key( $raw['topic'] ) : '';
@@ -266,12 +270,18 @@ final class SupportRequest {
 			wp_send_json_error( array( 'message' => __( 'Support questions are not available on this site.', 'taxonomy-csv-import-export' ) ), 503 );
 		}
 
-		$response = wp_safe_remote_post( $endpoint, array(
-			'timeout'     => 15,
-			'redirection' => 0,
-			'headers'     => array( 'Content-Type' => 'application/json', 'Accept' => 'application/json' ),
-			'body'        => wp_json_encode( self::payload( $input ) ),
-		) );
+		$response = wp_safe_remote_post(
+			$endpoint,
+			array(
+				'timeout'     => 15,
+				'redirection' => 0,
+				'headers'     => array(
+					'Content-Type' => 'application/json',
+					'Accept'       => 'application/json',
+				),
+				'body'        => wp_json_encode( self::payload( $input ) ),
+			)
+		);
 		if ( is_wp_error( $response ) ) {
 			wp_send_json_error( array( 'message' => __( 'Could not connect to the WP Taxonomy Manager support server. Please try again later.', 'taxonomy-csv-import-export' ) ), 502 );
 		}
@@ -280,22 +290,24 @@ final class SupportRequest {
 		$data = json_decode( wp_remote_retrieve_body( $response ), true );
 		if ( $code >= 200 && $code < 300 && is_array( $data ) && true === ( $data['sent'] ?? null ) ) {
 			set_transient( $limit_key, $sent + 1, HOUR_IN_SECONDS );
-			wp_send_json_success( array(
-				/* translators: %s: email address that will receive the reply. */
-				'message' => sprintf( __( 'Thanks! The team will reply to %s.', 'taxonomy-csv-import-export' ), $input['email'] ),
-			) );
+			wp_send_json_success(
+				array(
+					/* translators: %s: email address that will receive the reply. */
+					'message' => sprintf( __( 'Thanks! The team will reply to %s.', 'taxonomy-csv-import-export' ), $input['email'] ),
+				)
+			);
 		}
 
 		$server_code = is_array( $data ) && isset( $data['code'] ) && is_string( $data['code'] ) ? $data['code'] : '';
 		$messages    = array(
-			'rate_limited'   => __( 'The support server received several questions from this site recently. Please try again later.', 'taxonomy-csv-import-export' ),
-			'busy'           => __( 'The support inbox is receiving many questions right now. Please try again later.', 'taxonomy-csv-import-export' ),
-			'not_configured' => __( 'Support questions are temporarily unavailable.', 'taxonomy-csv-import-export' ),
-			'invalid_email'  => __( 'Enter a valid email address so the team can reply.', 'taxonomy-csv-import-export' ),
+			'rate_limited'    => __( 'The support server received several questions from this site recently. Please try again later.', 'taxonomy-csv-import-export' ),
+			'busy'            => __( 'The support inbox is receiving many questions right now. Please try again later.', 'taxonomy-csv-import-export' ),
+			'not_configured'  => __( 'Support questions are temporarily unavailable.', 'taxonomy-csv-import-export' ),
+			'invalid_email'   => __( 'Enter a valid email address so the team can reply.', 'taxonomy-csv-import-export' ),
 			'invalid_message' => __( 'Check your question and try again.', 'taxonomy-csv-import-export' ),
-			'mail_failed'    => __( 'The support server could not deliver your question. Please try again later.', 'taxonomy-csv-import-export' ),
+			'mail_failed'     => __( 'The support server could not deliver your question. Please try again later.', 'taxonomy-csv-import-export' ),
 		);
-		$message = $messages[ $server_code ] ?? sprintf(
+		$message     = $messages[ $server_code ] ?? sprintf(
 			/* translators: %d: HTTP status code. */
 			__( 'The support server returned HTTP %d. Please try again later.', 'taxonomy-csv-import-export' ),
 			$code

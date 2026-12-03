@@ -2,7 +2,7 @@
 namespace TaxoCSIE;
 
 if ( ! defined( 'ABSPATH' ) ) {
-    exit; // Exit if accessed directly.
+	exit; // Exit if accessed directly.
 }
 
 class Helper {
@@ -84,71 +84,73 @@ class Helper {
 		return $order;
 	}
 
-    public static function import_users( string $file ): int {
+	public static function import_users( string $file ): int {
 		$processed = 0;
 
-        if ( ! file_exists( $file ) || ! is_readable( $file ) ) {
+		if ( ! file_exists( $file ) || ! is_readable( $file ) ) {
 			return $processed;
-        }
+		}
 
-        set_time_limit(0);// phpcs:ignore WordPress.PHP.TimeLimit, Squiz.PHP.DiscouragedFunctions.Discouraged -- Large imports may require more time.
+		set_time_limit( 0 );// phpcs:ignore WordPress.PHP.TimeLimit, Squiz.PHP.DiscouragedFunctions.Discouraged -- Large imports may require more time.
 
-        $handle = fopen( $file, 'r' );// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen
-        if ( ! $handle ) {
+		$handle = fopen( $file, 'r' );// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen
+		if ( ! $handle ) {
 			return $processed;
-        }
+		}
 
-        $header = fgetcsv( $handle, 0, ',', '"', '' );
+		$header = fgetcsv( $handle, 0, ',', '"', '' );
 
-        if ( empty( $header ) ) {
-            fclose( $handle );// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose
+		if ( empty( $header ) ) {
+			fclose( $handle );// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose
 			return $processed;
-        }
+		}
 
-        // Cache roles (performance).
-        $available_roles = array_keys( get_editable_roles() );
+		// Cache roles (performance).
+		$available_roles = array_keys( get_editable_roles() );
 
-        while ( ( $data = fgetcsv( $handle, 0, ',', '"', '' ) ) !== false ) {
+		while ( ( $data = fgetcsv( $handle, 0, ',', '"', '' ) ) !== false ) {
 			$data = array_map( array( self::class, 'csv_original_cell' ), $data );
 
-            // Safe mapping
-            $username   = ! empty( $data[0] ) ? sanitize_user( $data[0] ) : '';
-            $email      = ! empty( $data[1] ) ? sanitize_email( $data[1] ) : '';
-            $password   = $data[2] ?? '';
-            $roles      = ! empty( $data[3] ) ? explode( '|', $data[3] ) : [];
-            $first_name = sanitize_text_field( $data[4] ?? '' );
-            $last_name  = sanitize_text_field( $data[5] ?? '' );
+			// Safe mapping
+			$username   = ! empty( $data[0] ) ? sanitize_user( $data[0] ) : '';
+			$email      = ! empty( $data[1] ) ? sanitize_email( $data[1] ) : '';
+			$password   = $data[2] ?? '';
+			$roles      = ! empty( $data[3] ) ? explode( '|', $data[3] ) : array();
+			$first_name = sanitize_text_field( $data[4] ?? '' );
+			$last_name  = sanitize_text_field( $data[5] ?? '' );
 
-            // Proper JSON decode
-            $meta = [];
-            if ( ! empty( $data[6] ) ) {
-                $decoded = json_decode( $data[6], true );
-                if ( json_last_error() === JSON_ERROR_NONE && is_array( $decoded ) ) {
-                    $meta = $decoded;
-                }
-            }
+			// Proper JSON decode
+			$meta = array();
+			if ( ! empty( $data[6] ) ) {
+				$decoded = json_decode( $data[6], true );
+				if ( json_last_error() === JSON_ERROR_NONE && is_array( $decoded ) ) {
+					$meta = $decoded;
+				}
+			}
 
-            if ( empty( $username ) || empty( $email ) ) {
-                continue;
-            }
+			if ( empty( $username ) || empty( $email ) ) {
+				continue;
+			}
 
-            $valid_roles = array_values( array_unique( array_intersect( array_map( 'sanitize_key', $roles ), $available_roles ) ) );
+			$valid_roles = array_values( array_unique( array_intersect( array_map( 'sanitize_key', $roles ), $available_roles ) ) );
 
-            // Check existing user.
-            $user_id = username_exists( $username ) ?: email_exists( $email );
-            // CREATE / UPDATE USER
-            if ( ! $user_id ) {
+			// Check existing user.
+			$user_id = username_exists( $username ) ?: email_exists( $email );
+			// CREATE / UPDATE USER
+			if ( ! $user_id ) {
 				$is_password_hash = self::is_wp_password_hash( $password );
 
-                $user_id = wp_insert_user( [
-                    'user_login' => $username,
-                    'user_email' => $email,
-                    'user_pass'  => $is_password_hash || '' === $password ? wp_generate_password() : $password,
-                ] );
+				$user_id = wp_insert_user(
+					array(
+						'user_login' => $username,
+						'user_email' => $email,
+						'user_pass'  => $is_password_hash || '' === $password ? wp_generate_password() : $password,
+					)
+				);
 
-                if ( is_wp_error( $user_id ) ) {
-                    continue;
-                }
+				if ( is_wp_error( $user_id ) ) {
+					continue;
+				}
 
 				// wp_insert_user() hashes its input; restore exported hashes verbatim.
 				if ( $is_password_hash ) {
@@ -173,46 +175,49 @@ class Helper {
 						$user->add_role( $role );
 					}
 				}
-
-            } else {
+			} else {
 
 				// Existing users keep their passwords and every current role.
 				if ( ! current_user_can( 'edit_user', $user_id ) ) {
 					continue;
 				}
-				$updated_user = wp_update_user( [
-                    'ID'         => $user_id,
-                    'user_email' => $email,
-                ] );
+				$updated_user = wp_update_user(
+					array(
+						'ID'         => $user_id,
+						'user_email' => $email,
+					)
+				);
 				if ( is_wp_error( $updated_user ) ) {
 					continue;
 				}
-            }
+			}
 
-            // USER META
-            update_user_meta( $user_id, 'first_name', $first_name );
-            update_user_meta( $user_id, 'last_name', $last_name );
+			// USER META
+			update_user_meta( $user_id, 'first_name', $first_name );
+			update_user_meta( $user_id, 'last_name', $last_name );
 
-            if ( ! empty( $meta ) ) {
-                foreach ( $meta as $key => $value ) {
-					if ( ! is_string( $key ) || self::is_protected_user_meta( $key ) ) {
+			if ( ! empty( $meta ) ) {
+				foreach ( $meta as $key => $value ) {
+					// Check the key that will actually be stored, so "WP_Capabilities" can't slip past as "wp_capabilities".
+					$key = is_string( $key ) ? sanitize_key( $key ) : '';
+					if ( '' === $key || self::is_protected_user_meta( $key ) ) {
 						continue;
 					}
-                    update_user_meta(
-                        $user_id,
-                        sanitize_key( $key ),
-                        is_array( $value ) ? wp_json_encode( $value ) : sanitize_text_field( $value )
-                    );
-                }
-            }
+					update_user_meta(
+						$user_id,
+						$key,
+						is_array( $value ) ? wp_json_encode( $value ) : sanitize_text_field( $value )
+					);
+				}
+			}
 
-			$processed++;
-        }
+			++$processed;
+		}
 
-        fclose( $handle );// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose
+		fclose( $handle );// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose
 
 		return $processed;
-    }
+	}
 
 	/**
 	 * Keep role and authentication data out of the generic CSV meta field.
@@ -234,100 +239,97 @@ class Helper {
 		);
 	}
 
-    public static function export_users( $selected_roles = [], string $format = 'csv' ) {
-		UserFormats::download( self::user_export_rows( $selected_roles ), $format );
+	public static function export_users( $selected_roles = array(), string $format = 'csv', bool $include_passwords = false, bool $include_meta = false ) {
+		UserFormats::download( self::user_export_rows( $selected_roles, $include_passwords, $include_meta ), $format );
 	}
 
-	/** Collect the same account fields for every download format. */
-	public static function user_export_rows( $selected_roles = [] ): array {
+	/**
+	 * Collect the same account fields for every download format.
+	 * Password hashes and user meta are left empty unless asked for, so a file that leaks exposes less.
+	 * The columns stay, and an empty password makes import set a random one.
+	 */
+	public static function user_export_rows( $selected_roles = array(), bool $include_passwords = false, bool $include_meta = false ): array {
 
-        set_time_limit(0);// phpcs:ignore WordPress.PHP.TimeLimit, Squiz.PHP.DiscouragedFunctions.Discouraged -- Large exports may require more time.
+		set_time_limit( 0 );// phpcs:ignore WordPress.PHP.TimeLimit, Squiz.PHP.DiscouragedFunctions.Discouraged -- Large exports may require more time.
 
-        $args = [
-            'number' => -1,
-            'fields' => [ 'ID', 'user_login', 'user_email', 'user_pass' ],
-        ];
+		$args = array(
+			'number' => -1,
+			'fields' => array( 'ID', 'user_login', 'user_email', 'user_pass' ),
+		);
 
-        if ( ! empty( $selected_roles ) ) {
-            $args['role__in'] = array_map( 'sanitize_key', $selected_roles );
-        }
+		if ( ! empty( $selected_roles ) ) {
+			$args['role__in'] = array_map( 'sanitize_key', $selected_roles );
+		}
 
-        $users = get_users( $args );
+		$users = get_users( $args );
 		$rows  = array();
 
-        foreach ( $users as $user ) {
+		foreach ( $users as $user ) {
 
-            $user_obj = get_userdata( $user->ID );
+			$user_obj = get_userdata( $user->ID );
 
-            $meta = get_user_meta( $user->ID );
-
-            // Clean meta (remove system junk)
-            foreach ( array_keys( $meta ) as $key ) {
-				if ( self::is_protected_user_meta( $key ) ) {
-					unset( $meta[ $key ] );
+			$clean_meta = array();
+			if ( $include_meta ) {
+				foreach ( get_user_meta( $user->ID ) as $key => $value ) {
+					if ( ! self::is_protected_user_meta( $key ) ) {
+						$clean_meta[ $key ] = maybe_unserialize( $value[0] ?? '' );
+					}
 				}
 			}
 
-            // Flatten meta values
-            $clean_meta = [];
-            foreach ( $meta as $key => $value ) {
-                $clean_meta[$key] = maybe_unserialize( $value[0] ?? '' );
-            }
-
-            $rows[] = array(
+			$rows[] = array(
 				'username'      => (string) $user->user_login,
 				'email'         => (string) $user->user_email,
-				'password_hash' => (string) $user->user_pass,
+				'password_hash' => $include_passwords ? (string) $user->user_pass : '',
 				'roles'         => implode( '|', $user_obj->roles ?? array( 'subscriber' ) ),
 				'first_name'    => (string) get_user_meta( $user->ID, 'first_name', true ),
 				'last_name'     => (string) get_user_meta( $user->ID, 'last_name', true ),
-				'meta'          => wp_json_encode( $clean_meta ),
+				'meta'          => $include_meta ? wp_json_encode( $clean_meta ) : '',
 			);
-        }
+		}
 
 		return $rows;
-    }
+	}
 
-    public static function taxoscie_main_menu_title()
-	{
-		$menu = [];
-		$menu[TAXOCSIE_PLUGIN_SLUG] = [
+	public static function taxoscie_main_menu_title() {
+		$menu                                        = array();
+		$menu[ TAXOCSIE_PLUGIN_SLUG ]                = array(
 			'parent_slug' => TAXOCSIE_PLUGIN_SLUG,
-			'title' => __('Dashboard', 'taxonomy-csv-import-export'),
-			'capability' => 'manage_options',
-			'callback' => 'get_taxocsie_dashboard_function'
-		];
-		$menu[TAXOCSIE_PLUGIN_SLUG . '-create'] = [
+			'title'       => __( 'Dashboard', 'taxonomy-csv-import-export' ),
+			'capability'  => 'manage_options',
+			'callback'    => 'get_taxocsie_dashboard_function',
+		);
+		$menu[ TAXOCSIE_PLUGIN_SLUG . '-create' ]    = array(
 			'parent_slug' => TAXOCSIE_PLUGIN_SLUG,
-			'title' => __('Create Term', 'taxonomy-csv-import-export'),
-			'capability' => 'manage_options',
-			'callback' => 'get_taxocsie_create_term_function'
-		];
-        $menu[TAXOCSIE_PLUGIN_SLUG . '-all-terms'] = [
-            'parent_slug' => TAXOCSIE_PLUGIN_SLUG,
-            'title' => __('All Terms', 'taxonomy-csv-import-export'),
-            'capability' => 'manage_options',
-            'callback' => 'get_taxocsie_all_terms_function'
-        ];
-		$menu[TAXOCSIE_PLUGIN_SLUG . '-taxonomy'] = [
+			'title'       => __( 'Create Term', 'taxonomy-csv-import-export' ),
+			'capability'  => 'manage_options',
+			'callback'    => 'get_taxocsie_create_term_function',
+		);
+		$menu[ TAXOCSIE_PLUGIN_SLUG . '-all-terms' ] = array(
 			'parent_slug' => TAXOCSIE_PLUGIN_SLUG,
-			'title' => __('Register Taxonomy', 'taxonomy-csv-import-export'),
-			'capability' => 'manage_options',
-			'callback' => 'get_taxocsie_register_taxonomy_function'
-		];
-        // NEW: Demo Generator Menu
-		$menu['taxonomy-csv-import-export-demo'] = array(
-            'parent_slug' => TAXOCSIE_PLUGIN_SLUG,
-            'title'       => __('Demo Generator', 'taxonomy-csv-import-export'),
+			'title'       => __( 'All Terms', 'taxonomy-csv-import-export' ),
+			'capability'  => 'manage_options',
+			'callback'    => 'get_taxocsie_all_terms_function',
+		);
+		$menu[ TAXOCSIE_PLUGIN_SLUG . '-taxonomy' ]  = array(
+			'parent_slug' => TAXOCSIE_PLUGIN_SLUG,
+			'title'       => __( 'Register Taxonomy', 'taxonomy-csv-import-export' ),
+			'capability'  => 'manage_options',
+			'callback'    => 'get_taxocsie_register_taxonomy_function',
+		);
+		// NEW: Demo Generator Menu
+		$menu['taxonomy-csv-import-export-demo']   = array(
+			'parent_slug' => TAXOCSIE_PLUGIN_SLUG,
+			'title'       => __( 'Demo Generator', 'taxonomy-csv-import-export' ),
 			'capability'  => 'manage_options',
 			'callback'    => 'get_taxocsie_demo_generator_function',
 		);
-		$menu[TAXOCSIE_PLUGIN_SLUG . '-manager'] = [
+		$menu[ TAXOCSIE_PLUGIN_SLUG . '-manager' ] = array(
 			'parent_slug' => TAXOCSIE_PLUGIN_SLUG,
-			'title' => __('Data Manager', 'taxonomy-csv-import-export'),
-			'capability' => 'manage_options',
-			'callback' => 'get_taxocsie_export_function'
-		];
-		return apply_filters('taxocsie_get_all_menu_title', $menu);
+			'title'       => __( 'Data Manager', 'taxonomy-csv-import-export' ),
+			'capability'  => 'manage_options',
+			'callback'    => 'get_taxocsie_export_function',
+		);
+		return apply_filters( 'taxocsie_get_all_menu_title', $menu );
 	}
 }

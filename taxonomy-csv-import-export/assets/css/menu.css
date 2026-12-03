@@ -5720,6 +5720,7 @@ table.taxocsie-enhanced-table:not(.taxocsie-panel__table) thead th {
 .taxocsie-addon-card__icon[data-tile="auto_links"]      { --tile-a: #818cf8; --tile-b: #3730a3; }
 .taxocsie-addon-card__icon[data-tile="site_compare"]    { --tile-a: #fb923c; --tile-b: #c2410c; }
 .taxocsie-addon-card__icon[data-tile="multilingual_qa"] { --tile-a: #22d3ee; --tile-b: #0e7490; }
+.taxocsie-addon-card__icon[data-tile="mcp_abilities"]   { --tile-a: #2dd4bf; --tile-b: #115e59; }
 
 .taxocsie-addon-card__icon .dashicons {
     width: 19px;

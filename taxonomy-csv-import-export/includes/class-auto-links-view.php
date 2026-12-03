@@ -61,8 +61,8 @@ final class AutoLinksView {
 
 	/** The step bar at the top of every Auto Links page. */
 	private static function render_flow( string $current ): void {
-		$steps   = self::flow_steps();
-		$keys    = array_keys( $steps );
+		$steps         = self::flow_steps();
+		$keys          = array_keys( $steps );
 		$current_index = (int) array_search( $current, $keys, true );
 		?>
 		<nav class="taxocsie-flow" aria-label="<?php esc_attr_e( 'Auto Links steps', 'taxonomy-csv-import-export' ); ?>">
@@ -304,23 +304,23 @@ final class AutoLinksView {
 	 */
 	private static function cloud_builder_options(): array {
 		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- Read-only preview options.
-		$get = static function ( string $key, string $default = '' ): string {
+		$get      = static function ( string $key, string $default = '' ): string {
 			return isset( $_GET[ $key ] ) && is_scalar( $_GET[ $key ] ) ? sanitize_text_field( wp_unslash( (string) $_GET[ $key ] ) ) : $default;
 		};
 		$taxonomy = sanitize_key( $get( 'taxonomy', 'post_tag' ) );
 		$sort     = $get( 'sort', 'name' );
 		$options  = array(
-			'taxonomy'   => taxonomy_exists( $taxonomy ) ? $taxonomy : 'post_tag',
-			'format'     => 'list' === $get( 'format' ) ? 'list' : 'flat',
-			'number'     => max( 1, min( 200, (int) $get( 'number', '30' ) ) ),
-			'sort'       => in_array( $sort, array( 'name', 'count', 'random' ), true ) ? $sort : 'name',
-			'show_count' => '' !== $get( 'show_count' ) ? 1 : 0,
-			'smallest'   => max( 8, min( 40, (int) $get( 'smallest', '12' ) ) ),
-			'largest'    => max( 10, min( 72, (int) $get( 'largest', '28' ) ) ),
-			'colors'     => '' !== $get( 'colors' ) ? 1 : 0,
-			'min_color'  => (string) ( sanitize_hex_color( $get( 'min_color', '#8a94a6' ) ) ?: '#8a94a6' ),
-			'max_color'  => (string) ( sanitize_hex_color( $get( 'max_color', '#2271b1' ) ) ?: '#2271b1' ),
-			'limit_days' => max( 0, min( 3650, (int) $get( 'limit_days', '0' ) ) ),
+			'taxonomy'     => taxonomy_exists( $taxonomy ) ? $taxonomy : 'post_tag',
+			'format'       => 'list' === $get( 'format' ) ? 'list' : 'flat',
+			'number'       => max( 1, min( 200, (int) $get( 'number', '30' ) ) ),
+			'sort'         => in_array( $sort, array( 'name', 'count', 'random' ), true ) ? $sort : 'name',
+			'show_count'   => '' !== $get( 'show_count' ) ? 1 : 0,
+			'smallest'     => max( 8, min( 40, (int) $get( 'smallest', '12' ) ) ),
+			'largest'      => max( 10, min( 72, (int) $get( 'largest', '28' ) ) ),
+			'colors'       => '' !== $get( 'colors' ) ? 1 : 0,
+			'min_color'    => (string) ( sanitize_hex_color( $get( 'min_color', '#8a94a6' ) ) ?: '#8a94a6' ),
+			'max_color'    => (string) ( sanitize_hex_color( $get( 'max_color', '#2271b1' ) ) ?: '#2271b1' ),
+			'limit_days'   => max( 0, min( 3650, (int) $get( 'limit_days', '0' ) ) ),
 			'current_post' => '' !== $get( 'current_post' ) ? 1 : 0,
 		);
 		// phpcs:enable
@@ -334,23 +334,23 @@ final class AutoLinksView {
 	 * @return array<string, string>
 	 */
 	private static function cloud_builder_atts( array $o ): array {
-		$sorts = array(
+		$sorts    = array(
 			'name'   => array( 'name', 'ASC' ),
 			'count'  => array( 'count', 'DESC' ),
 			'random' => array( 'name', 'RAND' ),
 		);
-		$atts  = array(
-			'taxonomy'   => (string) $o['taxonomy'],
-			'format'     => (string) $o['format'],
-			'number'     => (string) $o['number'],
-			'orderby'    => $sorts[ $o['sort'] ][0],
-			'order'      => $sorts[ $o['sort'] ][1],
-			'show_count' => $o['show_count'] ? '1' : '0',
-			'smallest'   => (string) $o['smallest'],
-			'largest'    => (string) $o['largest'],
-			'min_color'  => $o['colors'] ? (string) $o['min_color'] : '',
-			'max_color'  => $o['colors'] ? (string) $o['max_color'] : '',
-			'limit_days' => (string) $o['limit_days'],
+		$atts     = array(
+			'taxonomy'     => (string) $o['taxonomy'],
+			'format'       => (string) $o['format'],
+			'number'       => (string) $o['number'],
+			'orderby'      => $sorts[ $o['sort'] ][0],
+			'order'        => $sorts[ $o['sort'] ][1],
+			'show_count'   => $o['show_count'] ? '1' : '0',
+			'smallest'     => (string) $o['smallest'],
+			'largest'      => (string) $o['largest'],
+			'min_color'    => $o['colors'] ? (string) $o['min_color'] : '',
+			'max_color'    => $o['colors'] ? (string) $o['max_color'] : '',
+			'limit_days'   => (string) $o['limit_days'],
 			'current_post' => $o['current_post'] ? '1' : '0',
 		);
 		$defaults = TermCloud::defaults();
@@ -364,9 +364,9 @@ final class AutoLinksView {
 
 	/** The term cloud page: a shortcode builder with a preview, then the other ways to add it. */
 	private static function render_cloud(): void {
-		$o          = self::cloud_builder_options();
-		$atts       = self::cloud_builder_atts( $o );
-		$shortcode  = '[taxocsie_term_cloud';
+		$o         = self::cloud_builder_options();
+		$atts      = self::cloud_builder_atts( $o );
+		$shortcode = '[taxocsie_term_cloud';
 		foreach ( $atts as $key => $value ) {
 			$shortcode .= ' ' . $key . '="' . $value . '"';
 		}
@@ -375,7 +375,7 @@ final class AutoLinksView {
 		$cloud      = TermCloud::render( array_merge( $atts, array( 'current_post' => '0' ) ) );
 		$taxonomies = get_taxonomies( array( 'public' => true ), 'objects' );
 		unset( $taxonomies['post_format'] );
-		$is_list    = 'list' === $o['format'];
+		$is_list = 'list' === $o['format'];
 		?>
 		<div class="taxocsie-tc" id="taxocsie-cloud">
 			<form method="get" action="<?php echo esc_url( admin_url( 'admin.php' ) ); ?>" id="taxocsie-tc-form" class="taxocsie-tc__builder" data-defaults="<?php echo esc_attr( (string) wp_json_encode( TermCloud::defaults() ) ); ?>">
@@ -485,7 +485,7 @@ final class AutoLinksView {
 	 * @return array{ok:bool,lines:array<int,string>}
 	 */
 	public static function describe_set( array $set ): array {
-		$labels = static function ( array $slugs, string $kind ): string {
+		$labels     = static function ( array $slugs, string $kind ): string {
 			$out = array();
 			foreach ( $slugs as $slug ) {
 				$object = 'taxonomy' === $kind ? get_taxonomy( (string) $slug ) : get_post_type_object( (string) $slug );

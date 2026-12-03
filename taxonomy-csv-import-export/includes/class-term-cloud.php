@@ -38,30 +38,30 @@ final class TermCloud {
 	/** @return array<string, mixed> */
 	public static function defaults(): array {
 		return array(
-			'taxonomy'   => 'post_tag',
-			'number'     => 45,
-			'orderby'    => 'name',
-			'order'      => 'ASC',
-			'smallest'   => 12,
-			'largest'    => 28,
-			'unit'       => 'px',
-			'format'     => 'flat',
-			'show_count' => 0,
-			'hide_empty' => 1,
-			'min_usage'  => 0,
-			'include'    => '',
-			'exclude'    => '',
-			'parent'     => '',
-			'display'    => 'all',
-			'post_type'  => '',
-			'limit_days' => 0,
+			'taxonomy'     => 'post_tag',
+			'number'       => 45,
+			'orderby'      => 'name',
+			'order'        => 'ASC',
+			'smallest'     => 12,
+			'largest'      => 28,
+			'unit'         => 'px',
+			'format'       => 'flat',
+			'show_count'   => 0,
+			'hide_empty'   => 1,
+			'min_usage'    => 0,
+			'include'      => '',
+			'exclude'      => '',
+			'parent'       => '',
+			'display'      => 'all',
+			'post_type'    => '',
+			'limit_days'   => 0,
 			'current_post' => 0,
-			'min_color'  => '',
-			'max_color'  => '',
-			'title'      => '',
-			'empty_text' => '',
-			'class'      => '',
-			'link_class' => '',
+			'min_color'    => '',
+			'max_color'    => '',
+			'title'        => '',
+			'empty_text'   => '',
+			'class'        => '',
+			'link_class'   => '',
 		);
 	}
 
@@ -72,14 +72,14 @@ final class TermCloud {
 	 * @return array<string, mixed>
 	 */
 	public static function sanitize( array $atts ): array {
-		$atts     = array_merge( self::defaults(), $atts );
-		$orderby  = sanitize_key( (string) $atts['orderby'] );
-		$order    = strtoupper( sanitize_key( (string) $atts['order'] ) );
-		$unit     = (string) $atts['unit'];
-		$display  = sanitize_key( (string) $atts['display'] );
-		$smallest = max( 1, min( 100, (int) $atts['smallest'] ) );
-		$largest  = max( $smallest, min( 200, (int) $atts['largest'] ) );
-		$classes  = static function ( $value ): string {
+		$atts       = array_merge( self::defaults(), $atts );
+		$orderby    = sanitize_key( (string) $atts['orderby'] );
+		$order      = strtoupper( sanitize_key( (string) $atts['order'] ) );
+		$unit       = (string) $atts['unit'];
+		$display    = sanitize_key( (string) $atts['display'] );
+		$smallest   = max( 1, min( 100, (int) $atts['smallest'] ) );
+		$largest    = max( $smallest, min( 200, (int) $atts['largest'] ) );
+		$classes    = static function ( $value ): string {
 			return implode( ' ', array_filter( array_map( 'sanitize_html_class', preg_split( '/\s+/', trim( (string) $value ) ) ?: array() ) ) );
 		};
 		$post_types = array();
@@ -96,30 +96,30 @@ final class TermCloud {
 			$order   = 'RAND';
 		}
 		return array(
-			'taxonomy'   => sanitize_key( (string) $atts['taxonomy'] ),
-			'number'     => max( 1, min( 200, (int) $atts['number'] ) ),
-			'orderby'    => in_array( $orderby, array( 'count', 'slug', 'custom' ), true ) ? $orderby : 'name',
-			'order'      => in_array( $order, array( 'ASC', 'DESC', 'RAND' ), true ) ? $order : 'ASC',
-			'smallest'   => $smallest,
-			'largest'    => $largest,
-			'unit'       => in_array( $unit, self::UNITS, true ) ? $unit : 'px',
-			'format'     => 'list' === (string) $atts['format'] ? 'list' : 'flat',
-			'show_count' => filter_var( $atts['show_count'], FILTER_VALIDATE_BOOLEAN ) ? 1 : 0,
-			'hide_empty' => filter_var( $atts['hide_empty'], FILTER_VALIDATE_BOOLEAN ) ? 1 : 0,
-			'min_usage'  => max( 0, min( 100000, (int) $atts['min_usage'] ) ),
-			'include'    => mb_substr( sanitize_text_field( (string) $atts['include'] ), 0, 500 ),
-			'exclude'    => mb_substr( sanitize_text_field( (string) $atts['exclude'] ), 0, 500 ),
-			'parent'     => '' === trim( (string) $atts['parent'] ) ? '' : absint( $atts['parent'] ),
-			'display'    => in_array( $display, array( 'parents_only', 'children_only' ), true ) ? $display : 'all',
-			'post_type'  => array_values( $post_types ),
-			'limit_days' => max( 0, min( 3650, (int) $atts['limit_days'] ) ),
+			'taxonomy'     => sanitize_key( (string) $atts['taxonomy'] ),
+			'number'       => max( 1, min( 200, (int) $atts['number'] ) ),
+			'orderby'      => in_array( $orderby, array( 'count', 'slug', 'custom' ), true ) ? $orderby : 'name',
+			'order'        => in_array( $order, array( 'ASC', 'DESC', 'RAND' ), true ) ? $order : 'ASC',
+			'smallest'     => $smallest,
+			'largest'      => $largest,
+			'unit'         => in_array( $unit, self::UNITS, true ) ? $unit : 'px',
+			'format'       => 'list' === (string) $atts['format'] ? 'list' : 'flat',
+			'show_count'   => filter_var( $atts['show_count'], FILTER_VALIDATE_BOOLEAN ) ? 1 : 0,
+			'hide_empty'   => filter_var( $atts['hide_empty'], FILTER_VALIDATE_BOOLEAN ) ? 1 : 0,
+			'min_usage'    => max( 0, min( 100000, (int) $atts['min_usage'] ) ),
+			'include'      => mb_substr( sanitize_text_field( (string) $atts['include'] ), 0, 500 ),
+			'exclude'      => mb_substr( sanitize_text_field( (string) $atts['exclude'] ), 0, 500 ),
+			'parent'       => '' === trim( (string) $atts['parent'] ) ? '' : absint( $atts['parent'] ),
+			'display'      => in_array( $display, array( 'parents_only', 'children_only' ), true ) ? $display : 'all',
+			'post_type'    => array_values( $post_types ),
+			'limit_days'   => max( 0, min( 3650, (int) $atts['limit_days'] ) ),
 			'current_post' => filter_var( $atts['current_post'], FILTER_VALIDATE_BOOLEAN ) ? 1 : 0,
-			'min_color'  => (string) sanitize_hex_color( (string) $atts['min_color'] ),
-			'max_color'  => (string) sanitize_hex_color( (string) $atts['max_color'] ),
-			'title'      => mb_substr( sanitize_text_field( (string) $atts['title'] ), 0, 150 ),
-			'empty_text' => mb_substr( sanitize_text_field( (string) $atts['empty_text'] ), 0, 200 ),
-			'class'      => $classes( $atts['class'] ),
-			'link_class' => $classes( $atts['link_class'] ),
+			'min_color'    => (string) sanitize_hex_color( (string) $atts['min_color'] ),
+			'max_color'    => (string) sanitize_hex_color( (string) $atts['max_color'] ),
+			'title'        => mb_substr( sanitize_text_field( (string) $atts['title'] ), 0, 150 ),
+			'empty_text'   => mb_substr( sanitize_text_field( (string) $atts['empty_text'] ), 0, 200 ),
+			'class'        => $classes( $atts['class'] ),
+			'link_class'   => $classes( $atts['link_class'] ),
 		);
 	}
 
@@ -210,8 +210,8 @@ final class TermCloud {
 				return array();
 			}
 		}
-		$custom   = ! empty( $atts['post_type'] ) || (int) $atts['limit_days'] > 0;
-		$query    = array(
+		$custom = ! empty( $atts['post_type'] ) || (int) $atts['limit_days'] > 0;
+		$query  = array(
 			'taxonomy'   => $taxonomy,
 			'hide_empty' => ! $custom && ! empty( $atts['hide_empty'] ),
 			'orderby'    => 'count',
@@ -219,7 +219,7 @@ final class TermCloud {
 			'number'     => self::POOL_LIMIT,
 			'exclude'    => $exclude,
 		);
-		$counts   = array();
+		$counts = array();
 		if ( $custom ) {
 			$counts = self::usage_counts( $taxonomy, (array) $atts['post_type'], (int) $atts['limit_days'] );
 			if ( $include ) {
@@ -276,9 +276,9 @@ final class TermCloud {
 			}
 			return array( hexdec( substr( $hex, 0, 2 ) ), hexdec( substr( $hex, 2, 2 ) ), hexdec( substr( $hex, 4, 2 ) ) );
 		};
-		$a   = $parse( $from );
-		$b   = $parse( $to );
-		$out = '#';
+		$a     = $parse( $from );
+		$b     = $parse( $to );
+		$out   = '#';
 		for ( $i = 0; $i < 3; $i++ ) {
 			$out .= str_pad( dechex( (int) round( $a[ $i ] + ( $b[ $i ] - $a[ $i ] ) * $ratio ) ), 2, '0', STR_PAD_LEFT );
 		}
@@ -333,11 +333,11 @@ final class TermCloud {
 			);
 		}
 
-		$counts  = array_column( $items, 'count' );
-		$low     = min( $counts );
-		$spread  = max( $counts ) - $low;
-		$colors  = '' !== $atts['min_color'] && '' !== $atts['max_color'];
-		$links   = array();
+		$counts = array_column( $items, 'count' );
+		$low    = min( $counts );
+		$spread = max( $counts ) - $low;
+		$colors = '' !== $atts['min_color'] && '' !== $atts['max_color'];
+		$links  = array();
 		foreach ( $items as $item ) {
 			$term = $item['term'];
 			$url  = get_term_link( $term );
@@ -412,31 +412,31 @@ final class TermCloud {
 				'editor_script'   => 'taxocsie-term-cloud-block',
 				'render_callback' => array( __CLASS__, 'render_block' ),
 				'attributes'      => array(
-					'taxonomy'  => $string( 'post_tag' ),
-					'number'    => $number( 45 ),
-					'orderby'   => $string( 'name' ),
-					'order'     => $string( 'ASC' ),
-					'smallest'  => $number( 12 ),
-					'largest'   => $number( 28 ),
-					'format'    => $string( 'flat' ),
-					'showCount' => array(
+					'taxonomy'    => $string( 'post_tag' ),
+					'number'      => $number( 45 ),
+					'orderby'     => $string( 'name' ),
+					'order'       => $string( 'ASC' ),
+					'smallest'    => $number( 12 ),
+					'largest'     => $number( 28 ),
+					'format'      => $string( 'flat' ),
+					'showCount'   => array(
 						'type'    => 'boolean',
 						'default' => false,
 					),
-					'minUsage'  => $number( 0 ),
-					'limitDays' => $number( 0 ),
+					'minUsage'    => $number( 0 ),
+					'limitDays'   => $number( 0 ),
 					'currentPost' => array(
 						'type'    => 'boolean',
 						'default' => false,
 					),
-					'display'   => $string( 'all' ),
-					'postType'  => $string(),
-					'include'   => $string(),
-					'exclude'   => $string(),
-					'minColor'  => $string(),
-					'maxColor'  => $string(),
-					'title'     => $string(),
-					'emptyText' => $string(),
+					'display'     => $string( 'all' ),
+					'postType'    => $string(),
+					'include'     => $string(),
+					'exclude'     => $string(),
+					'minColor'    => $string(),
+					'maxColor'    => $string(),
+					'title'       => $string(),
+					'emptyText'   => $string(),
 				),
 			)
 		);
@@ -446,25 +446,25 @@ final class TermCloud {
 	public static function render_block( array $attributes ): string {
 		$html = self::render(
 			array(
-				'taxonomy'   => $attributes['taxonomy'] ?? 'post_tag',
-				'number'     => $attributes['number'] ?? 45,
-				'orderby'    => $attributes['orderby'] ?? 'name',
-				'order'      => $attributes['order'] ?? 'ASC',
-				'smallest'   => $attributes['smallest'] ?? 12,
-				'largest'    => $attributes['largest'] ?? 28,
-				'format'     => $attributes['format'] ?? 'flat',
-				'show_count' => ! empty( $attributes['showCount'] ),
-				'min_usage'  => $attributes['minUsage'] ?? 0,
-				'limit_days' => $attributes['limitDays'] ?? 0,
+				'taxonomy'     => $attributes['taxonomy'] ?? 'post_tag',
+				'number'       => $attributes['number'] ?? 45,
+				'orderby'      => $attributes['orderby'] ?? 'name',
+				'order'        => $attributes['order'] ?? 'ASC',
+				'smallest'     => $attributes['smallest'] ?? 12,
+				'largest'      => $attributes['largest'] ?? 28,
+				'format'       => $attributes['format'] ?? 'flat',
+				'show_count'   => ! empty( $attributes['showCount'] ),
+				'min_usage'    => $attributes['minUsage'] ?? 0,
+				'limit_days'   => $attributes['limitDays'] ?? 0,
 				'current_post' => ! empty( $attributes['currentPost'] ),
-				'display'    => $attributes['display'] ?? 'all',
-				'post_type'  => $attributes['postType'] ?? '',
-				'include'    => $attributes['include'] ?? '',
-				'exclude'    => $attributes['exclude'] ?? '',
-				'min_color'  => $attributes['minColor'] ?? '',
-				'max_color'  => $attributes['maxColor'] ?? '',
-				'title'      => $attributes['title'] ?? '',
-				'empty_text' => $attributes['emptyText'] ?? '',
+				'display'      => $attributes['display'] ?? 'all',
+				'post_type'    => $attributes['postType'] ?? '',
+				'include'      => $attributes['include'] ?? '',
+				'exclude'      => $attributes['exclude'] ?? '',
+				'min_color'    => $attributes['minColor'] ?? '',
+				'max_color'    => $attributes['maxColor'] ?? '',
+				'title'        => $attributes['title'] ?? '',
+				'empty_text'   => $attributes['emptyText'] ?? '',
 			)
 		);
 		return '' === $html ? '' : '<div ' . get_block_wrapper_attributes() . '>' . $html . '</div>';

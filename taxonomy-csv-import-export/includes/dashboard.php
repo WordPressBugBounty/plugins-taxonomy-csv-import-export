@@ -44,10 +44,10 @@ final class Dashboard {
 	 * @return array<string,int>
 	 */
 	public static function get_stats(): array {
-		$stats                            = self::get_activity_totals();
-		$stats['total_terms']             = self::get_total_terms();
-		$stats['registered_taxonomies']   = count( TaxonomyCreator::get_saved() );
-		$stats['available_taxonomies']    = count( get_taxonomies( array( 'public' => true ) ) );
+		$stats                          = self::get_activity_totals();
+		$stats['total_terms']           = self::get_total_terms();
+		$stats['registered_taxonomies'] = count( TaxonomyCreator::get_saved() );
+		$stats['available_taxonomies']  = count( get_taxonomies( array( 'public' => true ) ) );
 
 		return $stats;
 	}

@@ -6,7 +6,7 @@ Tags: csv import, csv export, taxonomy, custom taxonomy, bulk import
 Requires at least: 6.0
 Tested up to: 7.1
 Requires PHP: 8.0
-Stable tag: 2.5.0
+Stable tag: 2.6.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -14,7 +14,7 @@ Manage taxonomies and terms with CSV import/export, bulk editing, safe delete wi
 
 == Description ==
 
-**WP Taxonomy Manager** brings taxonomy setup, term maintenance, and CSV transfers into one WordPress admin workspace. Work with categories, tags, WooCommerce product taxonomies, and custom taxonomies that your account can manage. Optional add-ons, such as Post Order and Auto Links & Term Cloud, are switched on from the Add-ons screen and stay hidden until you do.
+**WP Taxonomy Manager** brings taxonomy setup, term maintenance, and CSV transfers into one WordPress admin workspace. Work with categories, tags, WooCommerce product taxonomies, and custom taxonomies that your account can manage. Optional add-ons, such as Post Order, Auto Links & Term Cloud and MCP Abilities, are switched on from the Add-ons screen and stay hidden until you do.
 
 = Video tutorial =
 
@@ -47,7 +47,7 @@ https://www.youtube.com/watch?v=fFs29XtRRjA
 * **Unused term cleanup** - Preview terms with no content relationships or children, delete up to 50 selected terms after confirmation, and restore them from cleanup history with new IDs.
 * **Demo term generator** - Create sample terms for development or content planning.
 * **Keyword auto tagging** - Assign existing taxonomy terms to published posts when configured keywords match.
-* **User CSV transfer** - Export users by role, then import new accounts or update existing users' profile details. Exports include password hashes and should be stored securely.
+* **User CSV transfer** - Export users by role, then import new accounts or update existing users' profile details. Password hashes and user meta are left out unless you tick them; a file that includes them should be stored securely.
 * **Post Order add-on** - Switch it on in Add-ons to order the posts of a category: type an order number, rename titles in place, or move posts to the Trash. The post editor's Order field fills in the next number for the chosen category. Show the result with the `[taxocsie_ordered_posts]` shortcode or the Ordered Posts block. Drag and drop is Pro.
 * **Data Manager overview** - Illustrated cards explain export, import, bulk edit, term ordering, and user transfers before you pick a task.
 * **Dashboard and settings** - View term and activity counts, recent CSV imports, and a getting-started checklist with a sample CSV, and adjust the plugin's available options.
@@ -60,6 +60,8 @@ https://www.youtube.com/watch?v=fFs29XtRRjA
 * **Auto Links: link words** - Turn words in posts into links to their category, tag or custom term, or to keyword and URL pairs you choose. Links are added when a post is shown; post content is never rewritten. A five-step wizard groups the options (terms, content types, matching, limits, link behaviour, safe areas) and ends with a review you can edit step by step. Supports whole-word or word-beginning matching (useful for Bengali and other inflected languages), links per post and per target, minimum posts per term, new tab, nofollow, a CSS class and hover text, and links in excerpts, titles and chosen custom fields. Keep text unlinked by heading, HTML element, CSS class or ID, block or shortcode. Each post can always or never link, each term can be kept out, and terms can have extra keywords (on the term screen or in an `auto_link_keywords` CSV column).
 * **Auto Links: term cloud** - Show your most used terms with the `[taxocsie_term_cloud]` shortcode, the Term Cloud block or a classic widget. A builder on the page lets you pick the taxonomy, cloud or list, order, size, colours and counts, shows a live preview, and gives you the shortcode with a Copy button. Tick "Only terms of the current post" (or add `current_post="1"`) to show just the terms the post being read has.
 * **Auto Links: check & results** - See which links a post would get without changing anything, and optionally count clicks on the links (no visitor data is stored).
+* **MCP Abilities add-on** - Off by default. Needs WordPress 6.9 or later and the WordPress MCP Adapter plugin (or WooCommerce with its MCP feature on). Choose any post type or taxonomy on the site, including ones from other plugins or the theme, and AI agents such as Claude or ChatGPT can read it through MCP: list and get posts with their content, terms and shared custom fields, and list and get terms. Each row shows whether another plugin already provides abilities for it.
+* **AI Command** - Under MCP Abilities. Pick a shared post type or taxonomy and type a request in your own words, such as "which terms have no posts?". The AI provider connected to WordPress carries it out with that item's abilities only and shows every step it took. It only reads unless you tick "Allow changes".
 
 = CSV fields =
 
@@ -73,7 +75,7 @@ Pro features require an eligible license or trial.
 * **Import presets** - Save per-user column mappings and choose which mapped fields may update existing terms.
 * **XLSX and JSON transfers** - Import and export taxonomy terms in Excel and JSON formats.
 * **Term images** - Add or replace Media Library images on term screens, import images from public URLs, include image URLs in CSV exports, and display images with a shortcode or the Term Image block.
-* **Term ordering** - Order siblings within each parent group, browse large groups 100 terms at a time, and save in bounded batches. Optionally apply that order to frontend term queries that use WordPress's default sort; explicit query sorts are preserved. Drag a term onto a sibling or a breadcrumb to move it under another parent; the old URLs get redirects.
+* **Term ordering** - Order siblings within each parent group, browse large groups 100 terms at a time, and save in bounded batches. Optionally apply that order to frontend term queries that use WordPress's default sort; explicit query sorts are preserved. Drag a term onto a sibling or a breadcrumb to move it under another parent; the old URLs get redirects. Settings let you show the same order in admin term lists (Admin sort), limit ordering to administrators, and hide the taxonomies of chosen post types from the ordering screen. Polylang language taxonomies, WooCommerce attribute taxonomies and the Co-Authors Plus author taxonomy keep their own order.
 * **Duplicate term management** - Find normalized-name duplicates and read-only similar-spelling or initials suggestions, inspect merge impact, merge with confirmation, and restore from the audit history. Successful merges can also create a redirect from the removed term's old archive URL.
 * **Scheduled remote CSV sync** - Import a bounded remote CSV on a schedule with optional Basic or Bearer authentication and a recent-run log; requires Action Scheduler.
 * **Custom term fields** - Define text, color, image, select, and URL fields and display saved values with a shortcode or the Term Field block.
@@ -88,6 +90,7 @@ Pro features require an eligible license or trial.
 * **Auto Links: related posts** - Suggest posts that share the most terms, automatically after the content of chosen post types, or with the `[taxocsie_related_posts]` shortcode or the Related Posts block. Choose the heading, number of posts, taxonomies to match, featured image, date and excerpt length.
 * **Auto Links: several sets** - Keep more than one set of Auto Links settings, each with its own terms, content types and limits. Free includes one default set.
 * **Linked terms** - Link a term to other terms in the same taxonomy on its edit screen. When the term is added to a post, the linked terms are added too (A to B to C follows the chain). Links work one way, and removing a term never removes the ones it added.
+* **MCP write abilities** - Let AI agents, and AI Command with "Allow changes", create, update and delete posts (to the Trash unless forced) and terms, and add, remove or replace terms on posts. Every action runs as the signed-in user and checks that post type's or taxonomy's own permissions. The default term cannot be deleted, and term edits are recorded in History.
 * **WooCommerce term visuals** - Show brand logos and global attribute color or image swatches when WooCommerce is active.
 
 = Who can use it? =
@@ -153,6 +156,16 @@ No. Auto Links adds links only when a post is shown, so the saved content stays 
 
 = Does Multilingual QA change my translations? =
 No. Multilingual QA (Pro, off by default) is read-only. It reads WPML or Polylang through their public functions and lists terms with no language, missing translations, parents that do not match, and translations that differ in description or saved fields. You can filter the list by severity, issue type or text, and choose how many rows to show per page.
+
+= Can the custom term order show in the WordPress admin too? =
+Yes, with Pro. Turn on **Admin sort** in the **Term ordering** card on the **WP Taxonomy > Settings** page. Term lists such as Posts > Categories then use the custom order for every taxonomy where you chose to use it, unless you click a column to sort by name or count. The same card limits ordering to administrators and hides the taxonomies of chosen post types from the ordering screen.
+
+= Will term ordering break Polylang or WooCommerce attributes? =
+No. The custom order is never applied to Polylang's language taxonomies, WooCommerce product attribute taxonomies (`pa_*`) or the Co-Authors Plus author taxonomy, even when one is switched on, because those plugins manage their own order. Developers can add more with the `taxocsie_frontend_ordering_protected_taxonomy` filter.
+
+= Can AI agents work with my custom post types and taxonomies? =
+Yes. Install and activate the WordPress MCP Adapter plugin, switch on **MCP Abilities** in Add-ons, then open **MCP > Abilities** and tick **Read** for each post type or taxonomy you want to share. AI agents connected to the site's MCP server can then read them. With Pro, tick **Write** to let them create, update and delete too. Agents act as the signed-in user, so they can never do more than that user is allowed to. To give commands from inside WordPress instead, connect an AI provider and use **MCP > AI Command**.
+
 = Can I create a custom taxonomy without writing code? =
 Yes. Use the **Register Taxonomy** page to create, name, and attach a taxonomy to any post type directly from the admin UI.
 
@@ -175,7 +188,13 @@ License activation, Pro updates, and the optional account connection invitation 
 = AI provider (Pro AI suggestions) =
 Only when Pro AI suggestions are turned on, up to 6,000 characters from the post and up to 100 existing term names are sent to the text provider configured in the WordPress AI Client on your site. The provider's own terms and privacy policy apply.
 
+= AI provider (AI Command) =
+Only when an administrator runs a command on the **MCP > AI Command** page, the command, the list of abilities for the chosen post type or taxonomy, and the data those abilities return (such as post titles, content, terms and shared custom fields) are sent to the text provider configured in the WordPress AI Client on your site. The provider's own terms and privacy policy apply.
+
 == Upgrade Notice ==
+
+= 2.6.0 =
+Adds the free MCP Abilities add-on (off by default, needs the WordPress MCP Adapter) so AI agents can work with any post type or taxonomy, and AI Command to give requests in your own words. User exports now leave out password hashes and user meta unless you tick them.
 
 = 2.5.0 =
 Adds the free Auto Links & Term Cloud add-on (off by default): link words in posts to your terms and show a term cloud, set up in four guided steps. Pro adds related posts and several sets of settings. Post content is never rewritten.
@@ -205,6 +224,16 @@ Adds safer term maintenance and transfer tools, import presets, unused-term clea
 Adds term management and Pro workflows, refreshes translations, and strengthens CSV and permission handling.
 
 == Changelog ==
+
+= 2.6.0 - 03/12/2026 =
+* Added (Pro): Term ordering settings card with Admin sort (use the custom order in admin term lists), an administrators-only option, and per-post-type hiding of taxonomies on the ordering screen.
+* Improved (Pro): Term ordering is never applied to Polylang language taxonomies, WooCommerce attribute taxonomies or the Co-Authors Plus author taxonomy. New `taxocsie_frontend_ordering_protected_taxonomy` filter to exclude more.
+* Added: MCP Abilities add-on (free, off by default, needs WordPress 6.9 or later and the WordPress MCP Adapter plugin, or WooCommerce with its MCP feature on; it cannot be switched on without them). Choose any post type or taxonomy on the site, including ones registered by other plugins or the theme, and AI agents can use it through the WordPress MCP Adapter. Each row shows whether it already has abilities from another plugin. Reading (list and get posts with content, terms and shared custom fields; list and get terms) is free.
+* Added: AI Command, under MCP Abilities. Pick a shared post type or taxonomy and type a request in your own words, such as "which terms have no posts?". The site's AI provider (WordPress AI Client) carries it out with that item's abilities only and shows every step it took. It reads only, unless "Allow changes" is ticked (write abilities need Pro). Needs a connected AI provider; the command and the data the abilities return are sent to it.
+* Added (Pro): MCP write abilities: create, update and delete posts (to the Trash unless forced), and create, update and delete terms or add, remove and replace them on posts. Agents act as the signed-in user and every action checks that post type's or taxonomy's own permissions. The default term cannot be deleted, and term edits are recorded in History.
+* Security: User export leaves out password hashes and user meta unless "Include password hashes" or "Include user meta" is ticked. Without hashes, imported users get a new random password.
+* Security: User import checks protected meta keys (capabilities, user level, session tokens) after cleaning the key, so a key written in a different case can no longer get past the check.
+* Changed: PHP code reformatted to WordPress coding standards with phpcbf. No change in behavior.
 
 = 2.5.0 - 19/11/2026 =
 * Added: Auto Links & Term Cloud add-on (free, off by default). Turns words in posts into links to their category, tag or custom term, or to keyword and URL pairs you choose. Links are added when a post is shown; post content is never rewritten. Existing links, code, buttons, captions and form fields are never changed.

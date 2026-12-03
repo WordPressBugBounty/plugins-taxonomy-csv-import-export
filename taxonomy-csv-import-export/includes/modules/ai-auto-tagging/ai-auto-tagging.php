@@ -22,19 +22,19 @@ final class RulesAutoTagging {
 	/** Legacy/marketing key retained for manager migrations. */
 	public const LEGACY_MODULE_KEY = 'ai_auto_tagging';
 
-	private const OPTION_NAME = 'wp_taxonomy_auto_tag_rules';
-	private const PAGE_SLUG = 'taxonomy-csv-import-export-auto-tagging';
-	private const AI_PAGE_SLUG = 'taxonomy-csv-import-export-auto-tagging-ai';
-	private const SAVE_ACTION = 'taxocsie_save_auto_tagging_rules';
-	private const SAVE_NONCE_ACTION = 'taxocsie_save_auto_tagging_rules';
-	private const SAVE_NONCE_NAME = 'taxocsie_auto_tagging_nonce';
-	private const TERMS_AJAX_ACTION = 'taxocsie_auto_tagging_terms';
-	private const TERMS_NONCE_ACTION = 'taxocsie_auto_tagging_terms';
-	private const DELETE_ACTION = 'taxocsie_delete_auto_tagging_rules';
-	private const CAPABILITY = 'manage_categories';
-	private const DEFAULT_MAX_RULES = 100;
+	private const OPTION_NAME                   = 'wp_taxonomy_auto_tag_rules';
+	private const PAGE_SLUG                     = 'taxonomy-csv-import-export-auto-tagging';
+	private const AI_PAGE_SLUG                  = 'taxonomy-csv-import-export-auto-tagging-ai';
+	private const SAVE_ACTION                   = 'taxocsie_save_auto_tagging_rules';
+	private const SAVE_NONCE_ACTION             = 'taxocsie_save_auto_tagging_rules';
+	private const SAVE_NONCE_NAME               = 'taxocsie_auto_tagging_nonce';
+	private const TERMS_AJAX_ACTION             = 'taxocsie_auto_tagging_terms';
+	private const TERMS_NONCE_ACTION            = 'taxocsie_auto_tagging_terms';
+	private const DELETE_ACTION                 = 'taxocsie_delete_auto_tagging_rules';
+	private const CAPABILITY                    = 'manage_categories';
+	private const DEFAULT_MAX_RULES             = 100;
 	private const DEFAULT_MAX_KEYWORDS_PER_RULE = 50;
-	private const DEFAULT_TERM_LIMIT = 500;
+	private const DEFAULT_TERM_LIMIT            = 500;
 
 	/** @var self|null */
 	private static $instance;
@@ -43,7 +43,7 @@ final class RulesAutoTagging {
 	private static $processing = false;
 
 	/** @var string */
-	private $page_hook = '';
+	private $page_hook    = '';
 	private $ai_page_hook = '';
 
 	/** Start the module once. */
@@ -79,8 +79,8 @@ final class RulesAutoTagging {
 
 	/** Register the module settings submenu. */
 	public function register_admin_page(): void {
-		$parent = defined( 'TAXOCSIE_PLUGIN_SLUG' ) ? TAXOCSIE_PLUGIN_SLUG : 'taxonomy-csv-import-export';
-		$this->page_hook = (string) add_submenu_page(
+		$parent             = defined( 'TAXOCSIE_PLUGIN_SLUG' ) ? TAXOCSIE_PLUGIN_SLUG : 'taxonomy-csv-import-export';
+		$this->page_hook    = (string) add_submenu_page(
 			$parent,
 			__( 'Auto Tagging', 'taxonomy-csv-import-export' ),
 			__( 'Auto Tagging: Manually', 'taxonomy-csv-import-export' ),
@@ -120,22 +120,22 @@ final class RulesAutoTagging {
 			'jquery',
 			'taxocsieAutoTagging',
 			array(
-				'ajaxUrl'       => admin_url( 'admin-ajax.php' ),
-				'action'        => self::TERMS_AJAX_ACTION,
-				'nonce'         => wp_create_nonce( self::TERMS_NONCE_ACTION ),
-				'loading'       => __( 'Loading terms…', 'taxonomy-csv-import-export' ),
-				'selectTerm'    => __( 'Select a term', 'taxonomy-csv-import-export' ),
-				'noTerms'       => __( 'No terms found', 'taxonomy-csv-import-export' ),
-				'requestFailed' => __( 'Terms could not be loaded.', 'taxonomy-csv-import-export' ),
-				'newRule'       => __( 'New rule', 'taxonomy-csv-import-export' ),
-				'editRule'      => __( 'Edit rule', 'taxonomy-csv-import-export' ),
-				'discardChanges' => __( 'Discard unsaved rule changes?', 'taxonomy-csv-import-export' ),
+				'ajaxUrl'              => admin_url( 'admin-ajax.php' ),
+				'action'               => self::TERMS_AJAX_ACTION,
+				'nonce'                => wp_create_nonce( self::TERMS_NONCE_ACTION ),
+				'loading'              => __( 'Loading terms…', 'taxonomy-csv-import-export' ),
+				'selectTerm'           => __( 'Select a term', 'taxonomy-csv-import-export' ),
+				'noTerms'              => __( 'No terms found', 'taxonomy-csv-import-export' ),
+				'requestFailed'        => __( 'Terms could not be loaded.', 'taxonomy-csv-import-export' ),
+				'newRule'              => __( 'New rule', 'taxonomy-csv-import-export' ),
+				'editRule'             => __( 'Edit rule', 'taxonomy-csv-import-export' ),
+				'discardChanges'       => __( 'Discard unsaved rule changes?', 'taxonomy-csv-import-export' ),
 				/* translators: %d: number of selected auto-tagging rules. */
-				'confirmDelete'  => __( 'Delete %d selected auto-tagging rules? This cannot be undone.', 'taxonomy-csv-import-export' ),
+				'confirmDelete'        => __( 'Delete %d selected auto-tagging rules? This cannot be undone.', 'taxonomy-csv-import-export' ),
 				/* translators: 1: current page, 2: total pages. */
-				'pageOf'         => __( '%1$d of %2$d', 'taxonomy-csv-import-export' ),
+				'pageOf'               => __( '%1$d of %2$d', 'taxonomy-csv-import-export' ),
 				/* translators: 1: visible rules, 2: total rules. */
-				'visibleCount'   => __( '%1$d of %2$d rules', 'taxonomy-csv-import-export' ),
+				'visibleCount'         => __( '%1$d of %2$d rules', 'taxonomy-csv-import-export' ),
 				'unsavedDeleteWarning' => __( ' Unsaved edits in the rule editor will be lost.', 'taxonomy-csv-import-export' ),
 			)
 		);
@@ -154,7 +154,11 @@ final class RulesAutoTagging {
 		$current_page     = isset( $_GET['page'] ) && is_scalar( $_GET['page'] ) ? sanitize_key( wp_unslash( $_GET['page'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only page routing.
 		$active_tab       = self::AI_PAGE_SLUG === $current_page ? 'pro' : 'free';
 		if ( empty( $rules ) ) {
-			$rules[] = array( 'keywords' => array(), 'taxonomy' => '', 'term_id' => 0 );
+			$rules[] = array(
+				'keywords' => array(),
+				'taxonomy' => '',
+				'term_id'  => 0,
+			);
 		}
 		?>
 		<div class="wrap taxocsie-auto-tagging-wrap">
@@ -239,7 +243,7 @@ final class RulesAutoTagging {
 								<?php else : ?>
 									<?php foreach ( $rules as $index => $rule ) : ?>
 										<?php
-										$taxonomy_name = (string) $rule['taxonomy'];
+										$taxonomy_name  = (string) $rule['taxonomy'];
 										$taxonomy_label = isset( $taxonomies[ $taxonomy_name ] ) ? $taxonomies[ $taxonomy_name ]->label : $taxonomy_name;
 										$assigned_term  = get_term( (int) $rule['term_id'], $taxonomy_name );
 										?>
@@ -260,7 +264,11 @@ final class RulesAutoTagging {
 							<span class="taxocsie-saved-rules__result-count" aria-live="polite"></span>
 							<div class="taxocsie-table-pagination">
 								<label for="taxocsie-rules-per-page"><?php esc_html_e( 'Rows per page', 'taxonomy-csv-import-export' ); ?></label>
-								<select id="taxocsie-rules-per-page" class="taxocsie-table-per-page"><?php foreach ( array( 5, 10, 20, 50 ) as $size ) : ?><option value="<?php echo esc_attr( (string) $size ); ?>" <?php selected( 5, $size ); ?>><?php echo esc_html( (string) $size ); ?></option><?php endforeach; ?></select>
+								<select id="taxocsie-rules-per-page" class="taxocsie-table-per-page">
+								<?php
+								foreach ( array( 5, 10, 20, 50 ) as $size ) :
+									?>
+									<option value="<?php echo esc_attr( (string) $size ); ?>" <?php selected( 5, $size ); ?>><?php echo esc_html( (string) $size ); ?></option><?php endforeach; ?></select>
 								<span class="taxocsie-page-status"></span>
 								<div class="taxocsie-pagination-buttons"><button type="button" class="taxocsie-rules-prev" aria-label="<?php esc_attr_e( 'Previous page', 'taxonomy-csv-import-export' ); ?>"><span class="dashicons dashicons-arrow-left-alt2" aria-hidden="true"></span></button><button type="button" class="taxocsie-rules-next" aria-label="<?php esc_attr_e( 'Next page', 'taxonomy-csv-import-export' ); ?>"><span class="dashicons dashicons-arrow-right-alt2" aria-hidden="true"></span></button></div>
 							</div>
@@ -281,8 +289,11 @@ final class RulesAutoTagging {
 						<p class="taxocsie-rules-editor__save-note"><?php esc_html_e( 'After filling in a rule, use Save auto tagging settings below.', 'taxonomy-csv-import-export' ); ?></p>
 					</div>
 					<div class="taxocsie-rule-validation" role="alert" hidden><?php esc_html_e( 'Finish the keyword, group, and category or tag for this rule before saving.', 'taxonomy-csv-import-export' ); ?></div>
-					<?php if ( $saved_rule_count > 0 ) { echo $saved_rules_html; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Buffered plugin-rendered markup escapes each dynamic value. 
-					} ?>
+					<?php
+					if ( $saved_rule_count > 0 ) {
+						echo $saved_rules_html; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Buffered plugin-rendered markup escapes each dynamic value. 
+					}
+					?>
 				</div>
 
 				<div class="taxocsie-rules-actions">
@@ -309,7 +320,17 @@ final class RulesAutoTagging {
 			</form>
 
 			<script type="text/html" id="tmpl-taxocsie-auto-tagging-rule">
-				<?php $this->render_rule_row( '__INDEX__', array( 'keywords' => array(), 'taxonomy' => '', 'term_id' => 0 ), $taxonomies ); ?>
+				<?php
+				$this->render_rule_row(
+					'__INDEX__',
+					array(
+						'keywords' => array(),
+						'taxonomy' => '',
+						'term_id'  => 0,
+					),
+					$taxonomies
+				);
+				?>
 			</script>
 		</div>
 		<?php
@@ -378,13 +399,19 @@ final class RulesAutoTagging {
 			do_action( 'taxocsie_auto_tagging_save_additional_settings' );
 		} else {
 			$submitted = isset( $_POST['rules'] ) && is_array( $_POST['rules'] ) ? wp_unslash( $_POST['rules'] ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Sanitized field-by-field below.
-			$rules = $this->sanitize_rules( $submitted );
+			$rules     = $this->sanitize_rules( $submitted );
 			update_option( self::OPTION_NAME, $rules, false );
 		}
 
 		wp_safe_redirect(
 			add_query_arg(
-				'pro' === $tab ? array( 'page' => self::AI_PAGE_SLUG, 'ai-updated' => '1' ) : array( 'page' => self::PAGE_SLUG, 'rules-updated' => '1' ),
+				'pro' === $tab ? array(
+					'page'       => self::AI_PAGE_SLUG,
+					'ai-updated' => '1',
+				) : array(
+					'page'          => self::PAGE_SLUG,
+					'rules-updated' => '1',
+				),
 				admin_url( 'admin.php' )
 			)
 		);
@@ -396,10 +423,10 @@ final class RulesAutoTagging {
 		$this->guard_admin_access();
 		check_admin_referer( self::DELETE_ACTION );
 
-		$stored_rules = get_option( self::OPTION_NAME, array() );
-		$stored_rules = is_array( $stored_rules ) ? $stored_rules : array();
-		$rules = $this->get_rules();
-		$expected_revision = hash( 'sha256', wp_json_encode( $stored_rules ) );
+		$stored_rules       = get_option( self::OPTION_NAME, array() );
+		$stored_rules       = is_array( $stored_rules ) ? $stored_rules : array();
+		$rules              = $this->get_rules();
+		$expected_revision  = hash( 'sha256', wp_json_encode( $stored_rules ) );
 		$submitted_revision = isset( $_POST['rule_revision'] ) && is_string( $_POST['rule_revision'] )
 			? sanitize_text_field( wp_unslash( $_POST['rule_revision'] ) )
 			: '';
@@ -431,7 +458,15 @@ final class RulesAutoTagging {
 			++$visible_index;
 		}
 		update_option( self::OPTION_NAME, array_values( $stored_rules ), false );
-		wp_safe_redirect( add_query_arg( array( 'page' => self::PAGE_SLUG, 'rules-deleted' => count( $indices ) ), admin_url( 'admin.php' ) ) );
+		wp_safe_redirect(
+			add_query_arg(
+				array(
+					'page'          => self::PAGE_SLUG,
+					'rules-deleted' => count( $indices ),
+				),
+				admin_url( 'admin.php' )
+			)
+		);
 		exit;
 	}
 
@@ -466,7 +501,10 @@ final class RulesAutoTagging {
 
 		$data = array();
 		foreach ( $terms as $term ) {
-			$data[] = array( 'id' => (int) $term->term_id, 'name' => (string) $term->name );
+			$data[] = array(
+				'id'   => (int) $term->term_id,
+				'name' => (string) $term->name,
+			);
 		}
 		wp_send_json_success( array( 'terms' => $data ) );
 	}
@@ -492,7 +530,7 @@ final class RulesAutoTagging {
 			return;
 		}
 
-		$content = html_entity_decode(
+		$content     = html_entity_decode(
 			wp_strip_all_tags( $post->post_title . "\n" . strip_shortcodes( $post->post_content ) ),
 			ENT_QUOTES | ENT_HTML5,
 			get_bloginfo( 'charset' ) ?: 'UTF-8'
@@ -564,10 +602,10 @@ final class RulesAutoTagging {
 			}
 			$taxonomy = isset( $rule['taxonomy'] ) ? sanitize_key( (string) $rule['taxonomy'] ) : '';
 			$term_id  = isset( $rule['term_id'] ) ? absint( $rule['term_id'] ) : 0;
-			$raw       = isset( $rule['keywords'] ) ? $rule['keywords'] : array();
-			$keywords  = is_array( $raw ) ? $raw : explode( ',', (string) $raw );
-			$keywords  = array_slice( $keywords, 0, $max_keywords );
-			$keywords  = array_values(
+			$raw      = isset( $rule['keywords'] ) ? $rule['keywords'] : array();
+			$keywords = is_array( $raw ) ? $raw : explode( ',', (string) $raw );
+			$keywords = array_slice( $keywords, 0, $max_keywords );
+			$keywords = array_values(
 				array_unique(
 					array_filter(
 						array_map(
@@ -576,7 +614,8 @@ final class RulesAutoTagging {
 							},
 							$keywords
 						),
-						static function ( string $keyword ): bool { return '' !== $keyword; }
+						static function ( string $keyword ): bool {
+							return '' !== $keyword; }
 					)
 				)
 			);
@@ -587,7 +626,11 @@ final class RulesAutoTagging {
 				continue;
 			}
 
-			$clean[] = array( 'keywords' => $keywords, 'taxonomy' => $taxonomy, 'term_id' => $term_id );
+			$clean[] = array(
+				'keywords' => $keywords,
+				'taxonomy' => $taxonomy,
+				'term_id'  => $term_id,
+			);
 		}
 
 		return $clean;

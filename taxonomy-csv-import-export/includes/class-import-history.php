@@ -28,15 +28,18 @@ final class ImportHistory {
 
 		$id   = str_replace( '-', '', wp_generate_uuid4() );
 		$jobs = self::jobs();
-		array_unshift( $jobs, array(
-			'id'       => $id,
-			'time'     => time(),
-			'user'     => get_current_user_id(),
-			'taxonomy' => $taxonomy,
-			'file'     => $file,
-			'terms'    => $term_ids,
-			'status'   => 'imported',
-		) );
+		array_unshift(
+			$jobs,
+			array(
+				'id'       => $id,
+				'time'     => time(),
+				'user'     => get_current_user_id(),
+				'taxonomy' => $taxonomy,
+				'file'     => $file,
+				'terms'    => $term_ids,
+				'status'   => 'imported',
+			)
+		);
 		update_option( self::OPTION, array_slice( $jobs, 0, self::LIMIT ), false );
 
 		return $id;
@@ -86,26 +89,40 @@ final class ImportHistory {
 	public static function preview( array $job ): array {
 		global $wpdb;
 		$taxonomy = (string) $job['taxonomy'];
-		$defaults = array_filter( array(
-			absint( get_option( 'default_category' ) ),
-			absint( get_option( 'default_product_cat' ) ),
-			absint( get_option( 'default_' . $taxonomy ) ),
-			absint( get_option( 'default_term_' . $taxonomy ) ),
-		) );
+		$defaults = array_filter(
+			array(
+				absint( get_option( 'default_category' ) ),
+				absint( get_option( 'default_product_cat' ) ),
+				absint( get_option( 'default_' . $taxonomy ) ),
+				absint( get_option( 'default_term_' . $taxonomy ) ),
+			)
+		);
 		$removing = array();
 		$items    = array();
 
 		foreach ( array_reverse( (array) $job['terms'] ) as $term_id ) {
 			$term_id = absint( $term_id );
 			$term    = get_term( $term_id, $taxonomy );
-			$item    = array( 'id' => $term_id, 'name' => '', 'slug' => '', 'state' => 'missing' );
+			$item    = array(
+				'id'    => $term_id,
+				'name'  => '',
+				'slug'  => '',
+				'state' => 'missing',
+			);
 
 			if ( $term instanceof \WP_Term ) {
 				$item['name'] = $term->name;
 				$item['slug'] = $term->slug;
-				$children     = get_terms( array( 'taxonomy' => $taxonomy, 'parent' => $term_id, 'hide_empty' => false, 'fields' => 'ids' ) );
+				$children     = get_terms(
+					array(
+						'taxonomy'   => $taxonomy,
+						'parent'     => $term_id,
+						'hide_empty' => false,
+						'fields'     => 'ids',
+					)
+				);
 				// Live check that includes drafts; the cached term count can be stale or skip them.
-				$has_objects  = $wpdb->get_var( $wpdb->prepare( "SELECT 1 FROM {$wpdb->term_relationships} WHERE term_taxonomy_id = %d LIMIT 1", $term->term_taxonomy_id ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+				$has_objects = $wpdb->get_var( $wpdb->prepare( "SELECT 1 FROM {$wpdb->term_relationships} WHERE term_taxonomy_id = %d LIMIT 1", $term->term_taxonomy_id ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 
 				if ( in_array( $term_id, $defaults, true ) ) {
 					$item['state'] = 'default';
@@ -168,12 +185,24 @@ final class ImportHistory {
 			);
 		}
 
-		self::redirect( array( 'undo_status' => 'done', 'undo_removed' => $removed, 'undo_kept' => $kept ) );
+		self::redirect(
+			array(
+				'undo_status'  => 'done',
+				'undo_removed' => $removed,
+				'undo_kept'    => $kept,
+			)
+		);
 	}
 
 	private static function url( array $args = array() ): string {
 		return add_query_arg(
-			array_merge( array( 'page' => TAXOCSIE_PLUGIN_SLUG . '-manager', 'manager_view' => 'import' ), $args ),
+			array_merge(
+				array(
+					'page'         => TAXOCSIE_PLUGIN_SLUG . '-manager',
+					'manager_view' => 'import',
+				),
+				$args
+			),
 			admin_url( 'admin.php' )
 		) . '#taxocsie-import-history';
 	}
@@ -221,12 +250,14 @@ final class ImportHistory {
 			<?php if ( 'done' === $status ) : ?>
 				<div class="notice notice-success inline taxocsie-panel__notice"><p>
 					<?php
-					echo esc_html( sprintf(
+					echo esc_html(
+						sprintf(
 						/* translators: 1: deleted terms, 2: kept terms. */
-						__( 'Undo finished: %1$d term(s) deleted; %2$d term(s) kept.', 'taxonomy-csv-import-export' ),
-						$removed,
-						$kept
-					) );
+							__( 'Undo finished: %1$d term(s) deleted; %2$d term(s) kept.', 'taxonomy-csv-import-export' ),
+							$removed,
+							$kept
+						)
+					);
 					?>
 				</p></div>
 			<?php elseif ( 'unavailable' === $status ) : ?>
@@ -236,7 +267,14 @@ final class ImportHistory {
 			<?php if ( $review_job && 'undone' !== $review_job['status'] && self::can_undo( $review_job ) ) : ?>
 				<?php
 				$items     = self::preview( $review_job );
-				$removable = count( array_filter( $items, static function ( $item ) { return 'remove' === $item['state']; } ) );
+				$removable = count(
+					array_filter(
+						$items,
+						static function ( $item ) {
+							return 'remove' === $item['state'];
+						}
+					)
+				);
 				?>
 				<h3 class="taxocsie-result__title"><?php echo esc_html( sprintf( /* translators: %s: file name. */ __( 'Undo import: %s', 'taxonomy-csv-import-export' ), $review_job['file'] ) ); ?></h3>
 				<p><?php esc_html_e( 'Undo deletes the terms this import created. Terms that are now assigned to content, are a default term, or have child terms from elsewhere are kept. Existing terms that the import skipped are never changed.', 'taxonomy-csv-import-export' ); ?></p>

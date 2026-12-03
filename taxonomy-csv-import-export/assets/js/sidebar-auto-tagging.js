@@ -109,6 +109,15 @@
         true
     );
     addGroup(
+        ['taxonomy-csv-import-export-mcp-abilities', 'taxonomy-csv-import-export-mcp-command'],
+        labels.mcp || 'MCP',
+        {
+            'taxonomy-csv-import-export-mcp-abilities': labels.mcpAbilities || 'Abilities',
+            'taxonomy-csv-import-export-mcp-command': labels.mcpCommand || 'AI Command',
+        },
+        true
+    );
+    addGroup(
         [
             'taxocsie-term-meta-transfer',
             'taxocsie-term-maintenance',

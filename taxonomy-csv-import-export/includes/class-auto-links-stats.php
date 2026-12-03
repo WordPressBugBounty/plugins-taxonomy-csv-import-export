@@ -138,10 +138,14 @@ final class AutoLinksStats {
 		}
 		check_admin_referer( self::RESET_ACTION );
 		delete_option( self::OPTION );
-		wp_safe_redirect( AutoLinks::page_url( array(
+		wp_safe_redirect(
+			AutoLinks::page_url(
+				array(
 					'tab'    => 'check',
 					'notice' => 'clicks_reset',
-				) ) );
+				)
+			)
+		);
 		exit;
 	}
 }

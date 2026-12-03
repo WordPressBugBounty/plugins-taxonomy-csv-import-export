@@ -233,7 +233,7 @@ final class Freemius {
 			return;
 		}
 
-		$has_license = self::has_active_license();
+		$has_license        = self::has_active_license();
 		self::$account_hook = (string) add_submenu_page(
 			TAXOCSIE_PLUGIN_SLUG,
 			$has_license ? __( 'WP Taxonomy Manager Account', 'taxonomy-csv-import-export' ) : __( 'Activate WP Taxonomy Manager License', 'taxonomy-csv-import-export' ),

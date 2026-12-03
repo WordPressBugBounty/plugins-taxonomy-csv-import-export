@@ -2,15 +2,15 @@
 
 namespace TaxoCSIE;
 
-if (!defined('ABSPATH')) {
+if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
 use TaxoCSIE\Helper;
 use TaxoCSIE\Premium\TermImageManager;
 
-class Admin
-{
+class Admin {
+
 	private function can_use_taxonomy( string $taxonomy, string $capability = 'manage_terms' ): bool {
 		$object = taxonomy_exists( $taxonomy ) ? get_taxonomy( $taxonomy ) : false;
 		return $object instanceof \WP_Taxonomy
@@ -18,26 +18,24 @@ class Admin
 			&& current_user_can( $object->cap->$capability );
 	}
 
-	public static function init()
-	{
+	public static function init() {
 		$self = new self();
-		add_action('admin_init', array($self, 'handle_taxocsie_import_export'));
+		add_action( 'admin_init', array( $self, 'handle_taxocsie_import_export' ) );
 		add_action( 'admin_post_taxocsie_export_users', array( $self, 'taxocsie_export_users' ) );
 		add_action( 'admin_head', array( $self, 'taxocsie_admin_notice_remove' ), PHP_INT_MAX );
 		add_action( 'in_admin_header', array( $self, 'taxocsie_admin_notice_remove' ), PHP_INT_MAX );
-		add_action('wp_ajax_taxocsie_preview_export', array($self, 'handle_preview_export'));
-		add_action('wp_ajax_taxocsie_get_parent_terms', array($self, 'handle_get_parent_terms'));
-		add_action('wp_ajax_taxocsie_ajax_create_term', array($self, 'handle_ajax_create_term'));
+		add_action( 'wp_ajax_taxocsie_preview_export', array( $self, 'handle_preview_export' ) );
+		add_action( 'wp_ajax_taxocsie_get_parent_terms', array( $self, 'handle_get_parent_terms' ) );
+		add_action( 'wp_ajax_taxocsie_ajax_create_term', array( $self, 'handle_ajax_create_term' ) );
 		add_action( 'wp_ajax_taxocsie_mass_get_terms', array( $self, 'handle_mass_get_terms' ) );
 		add_action( 'wp_ajax_taxocsie_mass_update_terms', array( $self, 'handle_mass_update_terms' ) );
 		add_action( 'wp_ajax_taxocsie_mass_preview_terms', array( $self, 'handle_mass_preview_terms' ) );
-		
+
 		// NEW: Add AJAX handler for demo generator
-		add_action('wp_ajax_taxocsie_ajax_demo_generate', array($self, 'handle_ajax_demo_generate'));
+		add_action( 'wp_ajax_taxocsie_ajax_demo_generate', array( $self, 'handle_ajax_demo_generate' ) );
 	}
 
-	public function handle_taxocsie_import_export()
-	{
+	public function handle_taxocsie_import_export() {
 		if ( isset( $_POST['taxonomy_export_csv'] ) ) {
 			$this->taxocsie_export_csv();
 		} elseif ( isset( $_POST['taxonomy_import_csv'] ) && isset( $_FILES['csv_file'] ) ) {
@@ -51,7 +49,6 @@ class Admin
 		} elseif ( isset( $_POST['taxocsie_create_term'] ) ) {
 			$this->taxocsie_create_term();
 		}
-
 	}
 
 	/**
@@ -74,7 +71,13 @@ class Admin
 		}
 
 		$basename = isset( $_FILES[ $field_name ]['name'] ) ? sanitize_file_name( wp_basename( wp_unslash( $_FILES[ $field_name ]['name'] ) ) ) : '';
-		$filetype = wp_check_filetype( $basename, array( 'csv' => 'text/csv', 'txt' => 'text/plain' ) );
+		$filetype = wp_check_filetype(
+			$basename,
+			array(
+				'csv' => 'text/csv',
+				'txt' => 'text/plain',
+			)
+		);
 		if ( ! in_array( $filetype['ext'], array( 'csv', 'txt' ), true ) ) {
 			return false;
 		}
@@ -85,18 +88,17 @@ class Admin
 
 		return $_FILES[ $field_name ]['tmp_name'];
 	}
-	
-	public function taxocsie_export_csv()
-	{
-		if (!current_user_can('manage_options') || !check_admin_referer('taxonomy_csv_export', 'taxonomy_csv_export_nonce')) {
-			wp_die('Unauthorized export request.');
+
+	public function taxocsie_export_csv() {
+		if ( ! current_user_can( 'manage_options' ) || ! check_admin_referer( 'taxonomy_csv_export', 'taxonomy_csv_export_nonce' ) ) {
+			wp_die( 'Unauthorized export request.' );
 		}
 		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotValidated
 		$taxonomy = isset( $_POST['taxocsie_type'] ) && is_scalar( $_POST['taxocsie_type'] )
 			? sanitize_key( wp_unslash( $_POST['taxocsie_type'] ) )
 			: '';
 		if ( ! $this->can_use_taxonomy( $taxonomy ) ) {
-			wp_die('Invalid taxonomy.');
+			wp_die( 'Invalid taxonomy.' );
 		}
 
 		$include_images = isset( $_POST['taxocsie_include_images'] )
@@ -110,10 +112,10 @@ class Admin
 			wp_die( esc_html__( 'Unable to export taxonomy terms.', 'taxonomy-csv-import-export' ) );
 		}
 
-		header('Content-Type: text/csv');
-		header('Content-Disposition: attachment; filename="' . $taxonomy . '-terms.csv"');
+		header( 'Content-Type: text/csv' );
+		header( 'Content-Disposition: attachment; filename="' . $taxonomy . '-terms.csv"' );
 
-		$output = fopen('php://output', 'w');
+		$output  = fopen( 'php://output', 'w' );
 		$headers = array( 'name', 'slug', 'description', 'parent_slug', 'custom_link' );
 		if ( $include_images ) {
 			$headers[] = 'image_source';
@@ -124,10 +126,10 @@ class Admin
 		}
 		fputcsv( $output, $headers, ',', '"', '' );
 
-		foreach ($terms as $term) {
-			$parent_term = $term->parent ? get_term($term->parent, $taxonomy) : null;
+		foreach ( $terms as $term ) {
+			$parent_term = $term->parent ? get_term( $term->parent, $taxonomy ) : null;
 			$parent_slug = $parent_term instanceof \WP_Term ? $parent_term->slug : '';
-			$row = array( Helper::term_text( $term->name ), $term->slug, Helper::term_text( $term->description ), $parent_slug, TermCustomLinks::get( (int) $term->term_id ) );
+			$row         = array( Helper::term_text( $term->name ), $term->slug, Helper::term_text( $term->description ), $parent_slug, TermCustomLinks::get( (int) $term->term_id ) );
 			if ( $include_images ) {
 				$row[] = TermImageManager::get_source( (int) $term->term_id, $taxonomy );
 			}
@@ -138,7 +140,7 @@ class Admin
 		}
 		Dashboard::increment( Dashboard::EXPORTED_ITEMS, count( $terms ) );
 		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose
-		fclose($output);
+		fclose( $output );
 		exit;
 	}
 
@@ -171,27 +173,27 @@ class Admin
 			wp_die( esc_html__( 'The CSV file is empty.', 'taxonomy-csv-import-export' ) );
 		}
 
-		$aliases = array(
-			'name'         => 'name',
-			'term_name'    => 'name',
-			'title'        => 'name',
-			'slug'         => 'slug',
-			'term_slug'    => 'slug',
-			'description'  => 'description',
-			'desc'         => 'description',
-			'parent'       => 'parent_slug',
-			'parent_slug'  => 'parent_slug',
-			'image'        => 'image_source',
-			'image_url'    => 'image_source',
-			'image_source' => 'image_source',
-			'custom_link'  => 'custom_link',
-			'custom_url'   => 'custom_link',
-			'term_link'    => 'custom_link',
+		$aliases           = array(
+			'name'               => 'name',
+			'term_name'          => 'name',
+			'title'              => 'name',
+			'slug'               => 'slug',
+			'term_slug'          => 'slug',
+			'description'        => 'description',
+			'desc'               => 'description',
+			'parent'             => 'parent_slug',
+			'parent_slug'        => 'parent_slug',
+			'image'              => 'image_source',
+			'image_url'          => 'image_source',
+			'image_source'       => 'image_source',
+			'custom_link'        => 'custom_link',
+			'custom_url'         => 'custom_link',
+			'term_link'          => 'custom_link',
 			'auto_link_keywords' => 'auto_link_keywords',
-			'keywords'     => 'auto_link_keywords',
-			'synonyms'     => 'auto_link_keywords',
-			'term_path'     => 'path',
-			'category_path' => 'path',
+			'keywords'           => 'auto_link_keywords',
+			'synonyms'           => 'auto_link_keywords',
+			'term_path'          => 'path',
+			'category_path'      => 'path',
 		);
 		$destinations      = array( 'name', 'slug', 'description', 'parent_slug', 'image_source', 'custom_link', 'auto_link_keywords', 'path' );
 		$submitted_mapping = isset( $_POST['column_mapping'] ) && is_array( $_POST['column_mapping'] )
@@ -245,7 +247,11 @@ class Admin
 
 		while ( false !== ( $row = fgetcsv( $handle, 0, $delimiter, '"', '' ) ) ) {
 			$row = array_map( array( Helper::class, 'csv_original_cell' ), $row );
-			if ( array() === array_filter( $row, static function ( $value ) { return '' !== trim( (string) $value ); } ) ) {
+			if ( array() === array_filter(
+				$row,
+				static function ( $value ) {
+					return '' !== trim( (string) $value ); }
+			) ) {
 				continue;
 			}
 
@@ -269,16 +275,16 @@ class Admin
 
 			$slug   = sanitize_title( $data['slug'] ?? '' );
 			$rows[] = array(
-				'name'         => $name,
-				'slug'         => $slug,
-				'slug_key'     => $path ? self::path_key( array_merge( $ancestors, array( $name ) ) ) : ( '' !== $slug ? $slug : sanitize_title( $name ) ),
-				'description'  => sanitize_textarea_field( $data['description'] ?? '' ),
-				'parent_slug'  => sanitize_title( $data['parent_slug'] ?? '' ),
-				'parent_key'   => $path ? self::path_key( $ancestors ) : sanitize_title( $data['parent_slug'] ?? '' ),
-				'has_path'     => (bool) $path,
-				'ancestors'    => $ancestors,
-				'image_source' => sanitize_text_field( $data['image_source'] ?? '' ),
-				'custom_link'  => sanitize_text_field( $data['custom_link'] ?? '' ),
+				'name'               => $name,
+				'slug'               => $slug,
+				'slug_key'           => $path ? self::path_key( array_merge( $ancestors, array( $name ) ) ) : ( '' !== $slug ? $slug : sanitize_title( $name ) ),
+				'description'        => sanitize_textarea_field( $data['description'] ?? '' ),
+				'parent_slug'        => sanitize_title( $data['parent_slug'] ?? '' ),
+				'parent_key'         => $path ? self::path_key( $ancestors ) : sanitize_title( $data['parent_slug'] ?? '' ),
+				'has_path'           => (bool) $path,
+				'ancestors'          => $ancestors,
+				'image_source'       => sanitize_text_field( $data['image_source'] ?? '' ),
+				'custom_link'        => sanitize_text_field( $data['custom_link'] ?? '' ),
 				'auto_link_keywords' => (string) ( $data['auto_link_keywords'] ?? '' ),
 			);
 		}
@@ -301,9 +307,17 @@ class Admin
 		* Create parents listed later in the file before their children.
 		*/
 		$order = $hierarchical
-			? Helper::parent_first_order( array_map( static function ( $item ) {
-				return array( 'slug' => $item['slug_key'], 'parent' => $item['parent_key'] );
-			}, $rows ) )
+			? Helper::parent_first_order(
+				array_map(
+					static function ( $item ) {
+						return array(
+							'slug'   => $item['slug_key'],
+							'parent' => $item['parent_key'],
+						);
+					},
+					$rows
+				)
+			)
 			: array_keys( $rows );
 
 		$created_ids = array();
@@ -511,14 +525,20 @@ class Admin
 	 * @param array[] $entries Entries of [ row index, sequence, display row ].
 	 */
 	private function sort_import_report( array $entries ): array {
-		usort( $entries, static function ( $a, $b ) {
-			return array( $a[0], $a[1] ) <=> array( $b[0], $b[1] );
-		} );
-		return array_map( static function ( $entry ) {
-			return $entry[2];
-		}, $entries );
+		usort(
+			$entries,
+			static function ( $a, $b ) {
+				return array( $a[0], $a[1] ) <=> array( $b[0], $b[1] );
+			}
+		);
+		return array_map(
+			static function ( $entry ) {
+				return $entry[2];
+			},
+			$entries
+		);
 	}
-	
+
 	public function taxocsie_import_users() {
 		if ( ! current_user_can( 'manage_options' ) || ! current_user_can( 'create_users' ) || ! current_user_can( 'edit_users' ) || ! current_user_can( 'promote_users' ) ) {
 			return;
@@ -534,7 +554,7 @@ class Admin
 
 		$format = isset( $_POST['user_format'] ) && is_string( $_POST['user_format'] )
 			? sanitize_key( wp_unslash( $_POST['user_format'] ) ) : 'csv';
-		$file = UserFormats::uploaded_file( 'taxocsie_import_file', $format );
+		$file   = UserFormats::uploaded_file( 'taxocsie_import_file', $format );
 		if ( false === $file ) {
 			wp_safe_redirect( admin_url( 'admin.php?page=taxonomy-csv-import-export-manager&manager_view=users&manager_action=import&user-imported=error' ) );
 			exit;
@@ -576,7 +596,12 @@ class Admin
 		if ( ! UserFormats::supported( $format ) ) {
 			wp_die( esc_html__( 'Unsupported user export format.', 'taxonomy-csv-import-export' ), '', array( 'response' => 400 ) );
 		}
-		Helper::export_users( $selected_roles, $format );
+		Helper::export_users(
+			$selected_roles,
+			$format,
+			! empty( $_POST['include_passwords'] ),
+			! empty( $_POST['include_meta'] )
+		);
 	}
 
 	public function taxocsie_create_term() {
@@ -641,13 +666,13 @@ class Admin
 			wp_send_json_error( __( 'Unauthorized.', 'taxonomy-csv-import-export' ) );
 		}
 
-		$taxonomy    = sanitize_text_field( wp_unslash( $_POST['taxonomy'] ?? '' ) );
-		$name        = sanitize_text_field( wp_unslash( $_POST['name'] ?? '' ) );
-		$description = sanitize_textarea_field( wp_unslash( $_POST['description'] ?? '' ) );
-		$raw_link    = sanitize_text_field( wp_unslash( $_POST['custom_link'] ?? '' ) );
-		$custom_link = '' !== $raw_link ? TermCustomLinks::sanitize_link( $raw_link ) : '';
+		$taxonomy     = sanitize_text_field( wp_unslash( $_POST['taxonomy'] ?? '' ) );
+		$name         = sanitize_text_field( wp_unslash( $_POST['name'] ?? '' ) );
+		$description  = sanitize_textarea_field( wp_unslash( $_POST['description'] ?? '' ) );
+		$raw_link     = sanitize_text_field( wp_unslash( $_POST['custom_link'] ?? '' ) );
+		$custom_link  = '' !== $raw_link ? TermCustomLinks::sanitize_link( $raw_link ) : '';
 		$raw_image_id = isset( $_POST['image_id'] ) ? sanitize_text_field( wp_unslash( $_POST['image_id'] ) ) : '';
-		$image_id = 0;
+		$image_id     = 0;
 
 		if ( ! $this->can_use_taxonomy( $taxonomy, 'edit_terms' ) ) {
 			wp_send_json_error( esc_html__( 'Invalid taxonomy.', 'taxonomy-csv-import-export' ) );
@@ -694,12 +719,14 @@ class Admin
 		Dashboard::increment( Dashboard::CREATED_ITEMS );
 
 		$term = get_term( $result['term_id'], $taxonomy );
-		wp_send_json_success( array(
-			'term_id' => $result['term_id'],
-			'name'    => Helper::term_text( $term->name ),
-			'slug'    => $term->slug,
-			'image_warning' => $image_warning,
-		) );
+		wp_send_json_success(
+			array(
+				'term_id'       => $result['term_id'],
+				'name'          => Helper::term_text( $term->name ),
+				'slug'          => $term->slug,
+				'image_warning' => $image_warning,
+			)
+		);
 	}
 
 	public function handle_get_parent_terms() {
@@ -716,24 +743,31 @@ class Admin
 		}
 
 		$tax_obj = get_taxonomy( $taxonomy );
-		$terms   = get_terms( array(
-			'taxonomy'   => $taxonomy,
-			'hide_empty' => false,
-			'orderby'    => 'name',
-			'order'      => 'ASC',
-		) );
+		$terms   = get_terms(
+			array(
+				'taxonomy'   => $taxonomy,
+				'hide_empty' => false,
+				'orderby'    => 'name',
+				'order'      => 'ASC',
+			)
+		);
 
 		$items = array();
 		if ( ! is_wp_error( $terms ) ) {
 			foreach ( $terms as $term ) {
-				$items[] = array( 'id' => $term->term_id, 'name' => Helper::term_text( $term->name ) );
+				$items[] = array(
+					'id'   => $term->term_id,
+					'name' => Helper::term_text( $term->name ),
+				);
 			}
 		}
 
-		wp_send_json_success( array(
-			'hierarchical' => (bool) $tax_obj->hierarchical,
-			'terms'        => $items,
-		) );
+		wp_send_json_success(
+			array(
+				'hierarchical' => (bool) $tax_obj->hierarchical,
+				'terms'        => $items,
+			)
+		);
 	}
 
 	public function handle_preview_export() {
@@ -763,7 +797,7 @@ class Admin
 		$rows = array();
 		foreach ( $terms as $term ) {
 			$parent_term = $term->parent ? get_term( $term->parent, $taxonomy ) : null;
-			$row = array(
+			$row         = array(
 				'name'        => Helper::term_text( $term->name ),
 				'slug'        => $term->slug,
 				'description' => Helper::term_text( $term->description ),
@@ -789,11 +823,11 @@ class Admin
 			wp_send_json_error( array( 'message' => __( 'You cannot edit terms in this taxonomy.', 'taxonomy-csv-import-export' ) ), 403 );
 		}
 
-		$page     = max( 1, isset( $_POST['page_number'] ) ? absint( $_POST['page_number'] ) : 1 );
+		$page               = max( 1, isset( $_POST['page_number'] ) ? absint( $_POST['page_number'] ) : 1 );
 		$requested_per_page = isset( $_POST['per_page'] ) ? absint( $_POST['per_page'] ) : 10;
-		$per_page = in_array( $requested_per_page, array( 5, 10, 20, 50 ), true ) ? $requested_per_page : 10;
-		$search   = isset( $_POST['search'] ) ? sanitize_text_field( wp_unslash( $_POST['search'] ) ) : '';
-		$count_args = array(
+		$per_page           = in_array( $requested_per_page, array( 5, 10, 20, 50 ), true ) ? $requested_per_page : 10;
+		$search             = isset( $_POST['search'] ) ? sanitize_text_field( wp_unslash( $_POST['search'] ) ) : '';
+		$count_args         = array(
 			'taxonomy'   => $taxonomy,
 			'hide_empty' => false,
 			'fields'     => 'count',
@@ -805,10 +839,10 @@ class Admin
 		if ( is_wp_error( $total_result ) ) {
 			wp_send_json_error( array( 'message' => $total_result->get_error_message() ) );
 		}
-		$total = (int) $total_result;
+		$total       = (int) $total_result;
 		$total_pages = max( 1, (int) ceil( $total / $per_page ) );
-		$page = min( $page, $total_pages );
-		$args     = array(
+		$page        = min( $page, $total_pages );
+		$args        = array(
 			'taxonomy'   => $taxonomy,
 			'hide_empty' => false,
 			'number'     => $per_page,
@@ -825,7 +859,7 @@ class Admin
 			wp_send_json_error( array( 'message' => $terms->get_error_message() ) );
 		}
 
-		$rows  = array();
+		$rows = array();
 		foreach ( $terms as $term ) {
 			$parent = $term->parent ? get_term( $term->parent, $taxonomy ) : null;
 			$rows[] = array(
@@ -837,12 +871,14 @@ class Admin
 			);
 		}
 
-		wp_send_json_success( array(
-			'rows'       => $rows,
-			'page'       => $page,
-			'total'      => $total,
-			'totalPages' => $total_pages,
-		) );
+		wp_send_json_success(
+			array(
+				'rows'       => $rows,
+				'page'       => $page,
+				'total'      => $total,
+				'totalPages' => $total_pages,
+			)
+		);
 	}
 
 	/**
@@ -940,10 +976,14 @@ class Admin
 
 			$new_slug = '' !== $slug ? $slug : sanitize_title( $name );
 			$old_name = Helper::term_text( $term->name );
-			$result   = wp_update_term( $term_id, $taxonomy, array(
-				'name' => $name,
-				'slug' => $new_slug,
-			) );
+			$result   = wp_update_term(
+				$term_id,
+				$taxonomy,
+				array(
+					'name' => $name,
+					'slug' => $new_slug,
+				)
+			);
 			if ( is_wp_error( $result ) ) {
 				$errors[ $term_id ] = $result->get_error_message();
 				continue;
@@ -964,8 +1004,14 @@ class Admin
 						'name'    => $name,
 						'changes' => $changes,
 						'restore' => HistoryUndo::exact_values(
-							array( 'name' => $old_name, 'slug' => $term->slug ),
-							array( 'name' => $name, 'slug' => $new_slug ),
+							array(
+								'name' => $old_name,
+								'slug' => $term->slug,
+							),
+							array(
+								'name' => $name,
+								'slug' => $new_slug,
+							),
 							array_keys( $changes )
 						),
 					)
@@ -996,15 +1042,17 @@ class Admin
 			);
 		}
 
-		wp_send_json_success( array(
-			'updated' => $updated,
-			'errors'  => $errors,
-			'message' => sprintf(
+		wp_send_json_success(
+			array(
+				'updated' => $updated,
+				'errors'  => $errors,
+				'message' => sprintf(
 				/* translators: %d: number of updated terms. */
-				_n( '%d term updated.', '%d terms updated.', count( $updated ), 'taxonomy-csv-import-export' ),
-				count( $updated )
-			),
-		) );
+					_n( '%d term updated.', '%d terms updated.', count( $updated ), 'taxonomy-csv-import-export' ),
+					count( $updated )
+				),
+			)
+		);
 	}
 
 	/**
@@ -1043,73 +1091,77 @@ class Admin
 	public function handle_ajax_demo_generate() {
 		// Check nonce
 		if ( ! isset( $_POST['nonce'] ) || ! is_scalar( $_POST['nonce'] ) || ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['nonce'] ) ), 'taxocsie_demo_ajax' ) ) {
-			wp_send_json_error(array('message' => esc_html__('Security check failed. Please refresh the page and try again.', 'taxonomy-csv-import-export')));
+			wp_send_json_error( array( 'message' => esc_html__( 'Security check failed. Please refresh the page and try again.', 'taxonomy-csv-import-export' ) ) );
 		}
 
-		if (!current_user_can('manage_options')) {
-			wp_send_json_error(array('message' => esc_html__('You do not have permission to perform this action.', 'taxonomy-csv-import-export')));
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_send_json_error( array( 'message' => esc_html__( 'You do not have permission to perform this action.', 'taxonomy-csv-import-export' ) ) );
 		}
 
-		$taxonomy_input = $_POST['demo_taxonomy'] ?? $_POST['taxonomy'] ?? '';
-		$count_input = $_POST['demo_count'] ?? $_POST['count'] ?? 0;
-		$structure_input = $_POST['demo_structure'] ?? $_POST['structure'] ?? 'flat';
+		$taxonomy_input    = $_POST['demo_taxonomy'] ?? $_POST['taxonomy'] ?? '';
+		$count_input       = $_POST['demo_count'] ?? $_POST['count'] ?? 0;
+		$structure_input   = $_POST['demo_structure'] ?? $_POST['structure'] ?? 'flat';
 		$name_format_input = $_POST['demo_name_format'] ?? $_POST['name_format'] ?? 'prefix';
-		$taxonomy = is_scalar( $taxonomy_input ) ? sanitize_key( wp_unslash( $taxonomy_input ) ) : '';
-		$count = is_scalar( $count_input ) ? intval( wp_unslash( $count_input ) ) : 0;
-		$structure = is_scalar( $structure_input ) ? sanitize_key( wp_unslash( $structure_input ) ) : '';
-		$name_format = is_scalar( $name_format_input ) ? sanitize_key( wp_unslash( $name_format_input ) ) : '';
-		$add_description = isset( $_POST['demo_add_description'] ) || ( isset( $_POST['add_description'] ) && is_scalar( $_POST['add_description'] ) && 'true' === sanitize_text_field( wp_unslash( $_POST['add_description'] ) ) );
-		$skip_existing = isset( $_POST['demo_skip_existing'] ) || ( isset( $_POST['skip_existing'] ) && is_scalar( $_POST['skip_existing'] ) && 'true' === sanitize_text_field( wp_unslash( $_POST['skip_existing'] ) ) );
+		$taxonomy          = is_scalar( $taxonomy_input ) ? sanitize_key( wp_unslash( $taxonomy_input ) ) : '';
+		$count             = is_scalar( $count_input ) ? intval( wp_unslash( $count_input ) ) : 0;
+		$structure         = is_scalar( $structure_input ) ? sanitize_key( wp_unslash( $structure_input ) ) : '';
+		$name_format       = is_scalar( $name_format_input ) ? sanitize_key( wp_unslash( $name_format_input ) ) : '';
+		$add_description   = isset( $_POST['demo_add_description'] ) || ( isset( $_POST['add_description'] ) && is_scalar( $_POST['add_description'] ) && 'true' === sanitize_text_field( wp_unslash( $_POST['add_description'] ) ) );
+		$skip_existing     = isset( $_POST['demo_skip_existing'] ) || ( isset( $_POST['skip_existing'] ) && is_scalar( $_POST['skip_existing'] ) && 'true' === sanitize_text_field( wp_unslash( $_POST['skip_existing'] ) ) );
 
 		$taxonomy_obj = get_taxonomy( $taxonomy );
 		if ( ! $taxonomy_obj || ! $taxonomy_obj->public || ! $this->can_use_taxonomy( $taxonomy, 'edit_terms' ) ) {
-			wp_send_json_error(array('message' => esc_html__('Invalid taxonomy selected.', 'taxonomy-csv-import-export')));
+			wp_send_json_error( array( 'message' => esc_html__( 'Invalid taxonomy selected.', 'taxonomy-csv-import-export' ) ) );
 		}
 
-		if ($count < 1 || $count > 500) {
-			wp_send_json_error(array('message' => esc_html__('Please enter a number between 1 and 500.', 'taxonomy-csv-import-export')));
+		if ( $count < 1 || $count > 500 ) {
+			wp_send_json_error( array( 'message' => esc_html__( 'Please enter a number between 1 and 500.', 'taxonomy-csv-import-export' ) ) );
 		}
 		if ( ! in_array( $structure, array( 'flat', 'hierarchical' ), true ) || ! in_array( $name_format, array( 'prefix', 'plain', 'random' ), true ) || ( 'hierarchical' === $structure && ! $taxonomy_obj->hierarchical ) ) {
-			wp_send_json_error(array('message' => esc_html__('Invalid demo generator options.', 'taxonomy-csv-import-export')));
+			wp_send_json_error( array( 'message' => esc_html__( 'Invalid demo generator options.', 'taxonomy-csv-import-export' ) ) );
 		}
 
 		// Use the menu's generation method
-		$menu = new Menu();
-		$results = $menu->generate_demo_terms($taxonomy, $count, $structure, $name_format, $add_description, $skip_existing);
+		$menu    = new Menu();
+		$results = $menu->generate_demo_terms( $taxonomy, $count, $structure, $name_format, $add_description, $skip_existing );
 
-		if ($results['created'] === 0 && $results['errors'] === 0) {
-			wp_send_json_error(array(
-				'message' => esc_html__('No terms were created. All terms might already exist.', 'taxonomy-csv-import-export'),
-				'results' => $results
-			));
+		if ( $results['created'] === 0 && $results['errors'] === 0 ) {
+			wp_send_json_error(
+				array(
+					'message' => esc_html__( 'No terms were created. All terms might already exist.', 'taxonomy-csv-import-export' ),
+					'results' => $results,
+				)
+			);
 		}
 
 		$message = sprintf(
 			// translators: 1: Number of terms created, 2: Taxonomy name
-			esc_html__('Generated %1$d terms in "%2$s".', 'taxonomy-csv-import-export'),
+			esc_html__( 'Generated %1$d terms in "%2$s".', 'taxonomy-csv-import-export' ),
 			$results['created'],
 			$taxonomy
 		);
 
-		if ($results['skipped'] > 0) {
+		if ( $results['skipped'] > 0 ) {
 			$message .= ' ' . sprintf(
 				// translators: 1: Number of skipped terms
-				esc_html__('Skipped %1$d existing terms.', 'taxonomy-csv-import-export'),
+				esc_html__( 'Skipped %1$d existing terms.', 'taxonomy-csv-import-export' ),
 				$results['skipped']
 			);
 		}
 
-		if ($results['errors'] > 0) {
+		if ( $results['errors'] > 0 ) {
 			$message .= ' ' . sprintf(
 				/* translators: 1: Number of errors */
-				esc_html__('%1$d errors occurred.', 'taxonomy-csv-import-export'),
+				esc_html__( '%1$d errors occurred.', 'taxonomy-csv-import-export' ),
 				$results['errors']
 			);
 		}
 
-		wp_send_json_success(array(
-			'message' => $message,
-			'results' => $results
-		));
+		wp_send_json_success(
+			array(
+				'message' => $message,
+				'results' => $results,
+			)
+		);
 	}
 }

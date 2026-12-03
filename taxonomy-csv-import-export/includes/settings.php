@@ -53,11 +53,14 @@ final class Settings {
 	 */
 	public static function defaults(): array {
 		return array(
-			'dry_run_max_file_size_mb' => 5,
-			'dry_run_max_rows'         => 5000,
-			'hide_third_party_notices' => 1,
-			'enable_custom_term_links' => 1,
-			'remote_sync_history_limit' => 30,
+			'dry_run_max_file_size_mb'     => 5,
+			'dry_run_max_rows'             => 5000,
+			'hide_third_party_notices'     => 1,
+			'enable_custom_term_links'     => 1,
+			'remote_sync_history_limit'    => 30,
+			'term_order_admin_sort'        => 0,
+			'term_order_admin_only'        => 0,
+			'term_order_hidden_post_types' => array(),
 		);
 	}
 
@@ -100,6 +103,49 @@ final class Settings {
 		return class_exists( AddonSettings::class )
 			&& AddonSettings::is_enabled( 'remote_sync' )
 			&& self::can_use_pro_setting( 'scheduled_remote_csv_sync' );
+	}
+
+	/** Whether Pro term order should also apply to admin term lists. */
+	public static function term_order_admin_sort_enabled(): bool {
+		return 1 === self::get( 'term_order_admin_sort' );
+	}
+
+	/** Whether term ordering is limited to administrators. */
+	public static function term_order_requires_admin(): bool {
+		return 1 === self::get( 'term_order_admin_only' );
+	}
+
+	/**
+	 * Post types whose taxonomies are hidden from the ordering screen.
+	 *
+	 * @return string[]
+	 */
+	public static function term_order_hidden_post_types(): array {
+		$value = self::get_all()['term_order_hidden_post_types'] ?? array();
+
+		return is_array( $value ) ? array_values( array_map( 'sanitize_key', $value ) ) : array();
+	}
+
+	/**
+	 * Drop taxonomies whose post types are all hidden from term ordering.
+	 *
+	 * @param \WP_Taxonomy[] $taxonomies Taxonomy objects.
+	 * @return \WP_Taxonomy[]
+	 */
+	public static function visible_ordering_taxonomies( array $taxonomies ): array {
+		$hidden = self::term_order_hidden_post_types();
+		if ( ! $hidden ) {
+			return $taxonomies;
+		}
+
+		return array_filter(
+			$taxonomies,
+			static function ( $taxonomy ) use ( $hidden ): bool {
+				$types = (array) $taxonomy->object_type;
+
+				return ! $types || (bool) array_diff( $types, $hidden );
+			}
+		);
 	}
 
 	/** Whether custom taxonomy term links should replace generated archive links. */
@@ -177,6 +223,18 @@ final class Settings {
 			'taxocsie_term_links'
 		);
 
+		if ( self::can_use_pro_setting( 'taxonomy_ordering' ) ) {
+			add_settings_section(
+				'taxocsie_term_ordering',
+				__( 'Term ordering', 'taxonomy-csv-import-export' ),
+				array( __CLASS__, 'render_term_ordering_section' ),
+				self::PAGE
+			);
+			add_settings_field( 'term_order_admin_sort', __( 'Admin sort', 'taxonomy-csv-import-export' ), array( __CLASS__, 'render_term_order_admin_sort_field' ), self::PAGE, 'taxocsie_term_ordering' );
+			add_settings_field( 'term_order_admin_only', __( 'Who can order', 'taxonomy-csv-import-export' ), array( __CLASS__, 'render_term_order_admin_only_field' ), self::PAGE, 'taxocsie_term_ordering' );
+			add_settings_field( 'term_order_hidden_post_types', __( 'Hide for post types', 'taxonomy-csv-import-export' ), array( __CLASS__, 'render_term_order_hidden_field' ), self::PAGE, 'taxocsie_term_ordering' );
+		}
+
 		if ( self::can_use_remote_sync_setting() ) {
 			add_settings_section(
 				'taxocsie_remote_sync',
@@ -205,20 +263,29 @@ final class Settings {
 	public static function sanitize( $input ): array {
 		$input = is_array( $input ) ? $input : array();
 
-		$existing = self::get_all();
-		$file_size = self::can_use_pro_setting( self::ADVANCED_IMPORT_FEATURE ) && isset( $input['dry_run_max_file_size_mb'] )
+		$existing      = self::get_all();
+		$file_size     = self::can_use_pro_setting( self::ADVANCED_IMPORT_FEATURE ) && isset( $input['dry_run_max_file_size_mb'] )
 			? absint( $input['dry_run_max_file_size_mb'] ) : (int) $existing['dry_run_max_file_size_mb'];
-		$max_rows = self::can_use_pro_setting( self::ADVANCED_IMPORT_FEATURE ) && isset( $input['dry_run_max_rows'] )
+		$max_rows      = self::can_use_pro_setting( self::ADVANCED_IMPORT_FEATURE ) && isset( $input['dry_run_max_rows'] )
 			? absint( $input['dry_run_max_rows'] ) : (int) $existing['dry_run_max_rows'];
 		$history_limit = self::can_use_remote_sync_setting() && isset( $input['remote_sync_history_limit'] )
 			? absint( $input['remote_sync_history_limit'] ) : (int) $existing['remote_sync_history_limit'];
 
+		$ordering_ok  = self::can_use_pro_setting( 'taxonomy_ordering' );
+		$hidden_types = array();
+		if ( $ordering_ok && isset( $input['term_order_hidden_post_types'] ) && is_array( $input['term_order_hidden_post_types'] ) ) {
+			$hidden_types = array_values( array_intersect( array_map( 'sanitize_key', $input['term_order_hidden_post_types'] ), get_post_types() ) );
+		}
+
 		return array(
-			'dry_run_max_file_size_mb' => max( 1, min( 100, $file_size ) ),
-			'dry_run_max_rows'         => max( 100, min( 50000, $max_rows ) ),
-			'hide_third_party_notices' => empty( $input['hide_third_party_notices'] ) ? 0 : 1,
-			'enable_custom_term_links' => empty( $input['enable_custom_term_links'] ) ? 0 : 1,
-			'remote_sync_history_limit' => max( 10, min( 100, $history_limit ) ),
+			'dry_run_max_file_size_mb'     => max( 1, min( 100, $file_size ) ),
+			'dry_run_max_rows'             => max( 100, min( 50000, $max_rows ) ),
+			'hide_third_party_notices'     => empty( $input['hide_third_party_notices'] ) ? 0 : 1,
+			'enable_custom_term_links'     => empty( $input['enable_custom_term_links'] ) ? 0 : 1,
+			'remote_sync_history_limit'    => max( 10, min( 100, $history_limit ) ),
+			'term_order_admin_sort'        => $ordering_ok ? ( empty( $input['term_order_admin_sort'] ) ? 0 : 1 ) : (int) $existing['term_order_admin_sort'],
+			'term_order_admin_only'        => $ordering_ok ? ( empty( $input['term_order_admin_only'] ) ? 0 : 1 ) : (int) $existing['term_order_admin_only'],
+			'term_order_hidden_post_types' => $ordering_ok ? $hidden_types : (array) $existing['term_order_hidden_post_types'],
 		);
 	}
 
@@ -229,10 +296,26 @@ final class Settings {
 	 */
 	private static function category_meta(): array {
 		return array(
-			'taxocsie_import_safety'   => array( 'icon' => 'dashicons-upload', 'pro' => true ),
-			'taxocsie_admin_interface' => array( 'icon' => 'dashicons-admin-appearance', 'pro' => false ),
-			'taxocsie_term_links'      => array( 'icon' => 'dashicons-admin-links', 'pro' => false ),
-			'taxocsie_remote_sync'     => array( 'icon' => 'dashicons-update', 'pro' => true ),
+			'taxocsie_import_safety'   => array(
+				'icon' => 'dashicons-upload',
+				'pro'  => true,
+			),
+			'taxocsie_admin_interface' => array(
+				'icon' => 'dashicons-admin-appearance',
+				'pro'  => false,
+			),
+			'taxocsie_term_links'      => array(
+				'icon' => 'dashicons-admin-links',
+				'pro'  => false,
+			),
+			'taxocsie_remote_sync'     => array(
+				'icon' => 'dashicons-update',
+				'pro'  => true,
+			),
+			'taxocsie_term_ordering'   => array(
+				'icon' => 'dashicons-sort',
+				'pro'  => true,
+			),
 		);
 	}
 
@@ -264,7 +347,10 @@ final class Settings {
 					<?php foreach ( $sections as $section ) : ?>
 						<?php
 						$section_id = (string) $section['id'];
-						$info       = $meta[ $section_id ] ?? array( 'icon' => 'dashicons-admin-generic', 'pro' => false );
+						$info       = $meta[ $section_id ] ?? array(
+							'icon' => 'dashicons-admin-generic',
+							'pro'  => false,
+						);
 						$intro      = '';
 						if ( ! empty( $section['callback'] ) ) {
 							ob_start();
@@ -326,6 +412,54 @@ final class Settings {
 	/** Render term link settings description. */
 	public static function render_term_links_section(): void {
 		echo '<p>' . esc_html__( 'Control how links to your term archive pages are generated.', 'taxonomy-csv-import-export' ) . '</p>';
+	}
+
+	/** Render term ordering settings description. */
+	public static function render_term_ordering_section(): void {
+		echo '<p>' . esc_html__( 'Control where custom term order applies and who can change it. Polylang, WooCommerce attribute and Co-Authors Plus taxonomies are always left alone.', 'taxonomy-csv-import-export' ) . '</p>';
+	}
+
+	/** Render the admin sort toggle. */
+	public static function render_term_order_admin_sort_field(): void {
+		?>
+		<label class="taxocsie-switch">
+			<span class="taxocsie-switch__text"><?php esc_html_e( 'Show custom order in WordPress admin term lists', 'taxonomy-csv-import-export' ); ?></span>
+			<input class="taxocsie-switch__input" type="checkbox" name="<?php echo esc_attr( self::OPTION_NAME ); ?>[term_order_admin_sort]" value="1" <?php checked( self::term_order_admin_sort_enabled() ); ?>>
+			<span class="taxocsie-switch__track" aria-hidden="true"></span>
+		</label>
+		<p class="description"><?php esc_html_e( 'Applies only to taxonomies where you enabled the custom order, and only when no column sort is chosen.', 'taxonomy-csv-import-export' ); ?></p>
+		<?php
+	}
+
+	/** Render the administrator-only toggle. */
+	public static function render_term_order_admin_only_field(): void {
+		?>
+		<label class="taxocsie-switch">
+			<span class="taxocsie-switch__text"><?php esc_html_e( 'Only administrators can order terms', 'taxonomy-csv-import-export' ); ?></span>
+			<input class="taxocsie-switch__input" type="checkbox" name="<?php echo esc_attr( self::OPTION_NAME ); ?>[term_order_admin_only]" value="1" <?php checked( self::term_order_requires_admin() ); ?>>
+			<span class="taxocsie-switch__track" aria-hidden="true"></span>
+		</label>
+		<p class="description"><?php esc_html_e( 'Off: anyone who can manage the taxonomy\'s terms can order them.', 'taxonomy-csv-import-export' ); ?></p>
+		<?php
+	}
+
+	/** Render the per-post-type hide checkboxes. */
+	public static function render_term_order_hidden_field(): void {
+		$hidden = self::term_order_hidden_post_types();
+		foreach ( get_post_types( array( 'show_ui' => true ), 'objects' ) as $post_type ) {
+			if ( ! get_object_taxonomies( $post_type->name ) ) {
+				continue;
+			}
+			?>
+			<label style="display:block;margin-bottom:4px;">
+				<input type="checkbox" name="<?php echo esc_attr( self::OPTION_NAME ); ?>[term_order_hidden_post_types][]" value="<?php echo esc_attr( $post_type->name ); ?>" <?php checked( in_array( $post_type->name, $hidden, true ) ); ?>>
+				<?php echo esc_html( $post_type->label ); ?>
+			</label>
+			<?php
+		}
+		?>
+		<p class="description"><?php esc_html_e( 'Checked post types no longer list their taxonomies on the Taxonomy Order screen. A taxonomy shared with a visible post type stays listed.', 'taxonomy-csv-import-export' ); ?></p>
+		<?php
 	}
 
 	/** Render remote sync settings description. */

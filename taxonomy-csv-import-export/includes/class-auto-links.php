@@ -20,10 +20,10 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 final class AutoLinks {
 
-	public const PAGE         = 'taxonomy-csv-import-export-auto-links';
-	public const PAGE_CLOUD   = 'taxonomy-csv-import-export-term-cloud';
-	public const PAGE_RELATED = 'taxonomy-csv-import-export-related-posts';
-	public const SAVE_ACTION = 'taxocsie_save_auto_links';
+	public const PAGE          = 'taxonomy-csv-import-export-auto-links';
+	public const PAGE_CLOUD    = 'taxonomy-csv-import-export-term-cloud';
+	public const PAGE_RELATED  = 'taxonomy-csv-import-export-related-posts';
+	public const SAVE_ACTION   = 'taxocsie_save_auto_links';
 	public const ADD_ACTION    = 'taxocsie_add_auto_links_set';
 	public const DELETE_ACTION = 'taxocsie_delete_auto_links_set';
 	/** Older single switch ("do not link this post"). Still honoured. */
@@ -89,7 +89,7 @@ final class AutoLinks {
 	}
 
 	/* -------------------------------------------------------
-	   Settings and sets
+		Settings and sets
 	------------------------------------------------------- */
 
 	/** @return array<string, mixed> */
@@ -330,7 +330,7 @@ final class AutoLinks {
 	}
 
 	/* -------------------------------------------------------
-	   Rules
+		Rules
 	------------------------------------------------------- */
 
 	public static function bump_revision(): void {
@@ -482,7 +482,7 @@ final class AutoLinks {
 	}
 
 	/* -------------------------------------------------------
-	   Linking
+		Linking
 	------------------------------------------------------- */
 
 	/**
@@ -529,7 +529,7 @@ final class AutoLinks {
 				if ( isset( $map[ $id ] ) ) {
 					continue;
 				}
-				$map[ $id ]  = array(
+				$map[ $id ] = array(
 					'keyword' => $keyword,
 					'url'     => $url,
 				);
@@ -695,7 +695,7 @@ final class AutoLinks {
 	}
 
 	/* -------------------------------------------------------
-	   Where the filters run
+		Where the filters run
 	------------------------------------------------------- */
 
 	/**
@@ -940,7 +940,7 @@ final class AutoLinks {
 	}
 
 	/* -------------------------------------------------------
-	   Editor switch for one post
+		Editor switch for one post
 	------------------------------------------------------- */
 
 	public static function add_meta_box(): void {
@@ -986,7 +986,7 @@ final class AutoLinks {
 	}
 
 	/* -------------------------------------------------------
-	   Settings page
+		Settings page
 	------------------------------------------------------- */
 
 	public static function add_page(): void {
@@ -1055,8 +1055,14 @@ final class AutoLinks {
 		$set_id = self::requested_set();
 		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Each value is cleaned in sanitize_settings().
 		self::save_set( $set_id, self::sanitize_settings( wp_unslash( $_POST ) ) );
-		wp_safe_redirect( self::page_url( array( 'set' => $set_id, 'notice' => 'saved' ) ) );
+		wp_safe_redirect(
+			self::page_url(
+				array(
+					'set'    => $set_id,
+					'notice' => 'saved',
+				)
+			)
+		);
 		exit;
 	}
-
 }
