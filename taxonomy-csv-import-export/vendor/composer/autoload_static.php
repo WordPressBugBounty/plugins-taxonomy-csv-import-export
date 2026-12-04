@@ -4,30 +4,19 @@
 
 namespace Composer\Autoload;
 
-class ComposerStaticInitdc8ed197e434e95b9be2504e7fa76564
+class ComposerStaticInitfbb038b05a6c8f420f514df7bd9b243b
 {
-    public static $files = array (
-        '8d50dc88e56bace65e1e72f6017983ed' => __DIR__ . '/..' . '/freemius/wordpress-sdk/start.php',
-    );
-
     public static $classMap = array (
         'Composer\\InstalledVersions' => __DIR__ . '/..' . '/composer/InstalledVersions.php',
         'TaxoCSIE\\AddonSettings' => __DIR__ . '/../..' . '/includes/class-addon-settings.php',
         'TaxoCSIE\\Admin' => __DIR__ . '/../..' . '/includes/admin.php',
         'TaxoCSIE\\Assets' => __DIR__ . '/../..' . '/includes/assets.php',
-        'TaxoCSIE\\AuditScanner' => __DIR__ . '/../..' . '/includes/class-audit-scanner.php',
-        'TaxoCSIE\\AutoLinks' => __DIR__ . '/../..' . '/includes/class-auto-links.php',
-        'TaxoCSIE\\AutoLinksStats' => __DIR__ . '/../..' . '/includes/class-auto-links-stats.php',
-        'TaxoCSIE\\AutoLinksView' => __DIR__ . '/../..' . '/includes/class-auto-links-view.php',
         'TaxoCSIE\\CsvReader' => __DIR__ . '/../..' . '/includes/class-csv-reader.php',
         'TaxoCSIE\\Dashboard' => __DIR__ . '/../..' . '/includes/dashboard.php',
         'TaxoCSIE\\DataManagerOverview' => __DIR__ . '/../..' . '/includes/data-manager-overview.php',
         'TaxoCSIE\\Freemius' => __DIR__ . '/../..' . '/includes/freemius.php',
         'TaxoCSIE\\FreemiusOptin' => __DIR__ . '/../..' . '/includes/freemius-optin.php',
-        'TaxoCSIE\\GlobalSearch' => __DIR__ . '/../..' . '/includes/class-global-search.php',
         'TaxoCSIE\\Helper' => __DIR__ . '/../..' . '/includes/helper.php',
-        'TaxoCSIE\\HistoryPage' => __DIR__ . '/../..' . '/includes/class-history-page.php',
-        'TaxoCSIE\\HistoryUndo' => __DIR__ . '/../..' . '/includes/class-history-undo.php',
         'TaxoCSIE\\ImportHistory' => __DIR__ . '/../..' . '/includes/class-import-history.php',
         'TaxoCSIE\\Menu' => __DIR__ . '/../..' . '/includes/menu.php',
         'TaxoCSIE\\Modules\\RulesAutoTagging' => __DIR__ . '/../..' . '/includes/modules/ai-auto-tagging/ai-auto-tagging.php',
@@ -35,25 +24,13 @@ class ComposerStaticInitdc8ed197e434e95b9be2504e7fa76564
         'TaxoCSIE\\PostOrder' => __DIR__ . '/../..' . '/includes/class-post-order.php',
         'TaxoCSIE\\PostOrderEditor' => __DIR__ . '/../..' . '/includes/class-post-order-editor.php',
         'TaxoCSIE\\PromoBanner' => __DIR__ . '/../..' . '/includes/promo-banner.php',
-        'TaxoCSIE\\QualityAudit' => __DIR__ . '/../..' . '/includes/class-quality-audit.php',
-        'TaxoCSIE\\QualityAuditView' => __DIR__ . '/../..' . '/includes/class-quality-audit-view.php',
         'TaxoCSIE\\ReviewPrompt' => __DIR__ . '/../..' . '/includes/review-prompt.php',
         'TaxoCSIE\\Settings' => __DIR__ . '/../..' . '/includes/settings.php',
         'TaxoCSIE\\SupportRequest' => __DIR__ . '/../..' . '/includes/class-support-request.php',
         'TaxoCSIE\\TaxonomyCreator' => __DIR__ . '/../..' . '/includes/taxonomy-creator.php',
-        'TaxoCSIE\\TermAuditLog' => __DIR__ . '/../..' . '/includes/class-term-audit-log.php',
-        'TaxoCSIE\\TermAutoLinkKeywords' => __DIR__ . '/../..' . '/includes/class-term-auto-link-keywords.php',
-        'TaxoCSIE\\TermCloud' => __DIR__ . '/../..' . '/includes/class-term-cloud.php',
-        'TaxoCSIE\\TermCloudWidget' => __DIR__ . '/../..' . '/includes/class-term-cloud-widget.php',
         'TaxoCSIE\\TermCustomLinks' => __DIR__ . '/../..' . '/includes/term-custom-links.php',
-        'TaxoCSIE\\TermDeleteReview' => __DIR__ . '/../..' . '/includes/class-term-delete-review.php',
-        'TaxoCSIE\\TermEditReview' => __DIR__ . '/../..' . '/includes/class-term-edit-review.php',
-        'TaxoCSIE\\TermImpact' => __DIR__ . '/../..' . '/includes/class-term-impact.php',
-        'TaxoCSIE\\TermMetaSources' => __DIR__ . '/../..' . '/includes/class-term-meta-sources.php',
         'TaxoCSIE\\TermQueryFilters' => __DIR__ . '/../..' . '/includes/term-query-filters.php',
         'TaxoCSIE\\TermRedirects' => __DIR__ . '/../..' . '/includes/class-term-redirects.php',
-        'TaxoCSIE\\TermSnapshot' => __DIR__ . '/../..' . '/includes/class-term-snapshot.php',
-        'TaxoCSIE\\TermUrlImpact' => __DIR__ . '/../..' . '/includes/class-term-url-impact.php',
         'TaxoCSIE\\UnusedTerms' => __DIR__ . '/../..' . '/includes/class-unused-terms.php',
         'TaxoCSIE\\UpdatesOptin' => __DIR__ . '/../..' . '/includes/updates-optin.php',
         'TaxoCSIE\\UserFormats' => __DIR__ . '/../..' . '/includes/class-user-formats.php',
@@ -62,7 +39,7 @@ class ComposerStaticInitdc8ed197e434e95b9be2504e7fa76564
     public static function getInitializer(ClassLoader $loader)
     {
         return \Closure::bind(function () use ($loader) {
-            $loader->classMap = ComposerStaticInitdc8ed197e434e95b9be2504e7fa76564::$classMap;
+            $loader->classMap = ComposerStaticInitfbb038b05a6c8f420f514df7bd9b243b::$classMap;
 
         }, null, ClassLoader::class);
     }

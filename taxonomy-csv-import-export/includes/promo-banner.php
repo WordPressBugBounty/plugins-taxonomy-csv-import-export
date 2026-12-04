@@ -14,8 +14,17 @@ final class PromoBanner {
 	private static bool $rendered = false;
 
 	public static function init(): void {
-		add_action( 'admin_notices', array( __CLASS__, 'render' ) );
+		add_action( 'admin_notices', array( __CLASS__, 'render_notice' ) );
 		add_action( 'admin_post_' . self::ACTION, array( __CLASS__, 'handle_dismiss' ) );
+	}
+
+	/**
+	 * The admin_notices callback. It takes no parameters, because notice managers such as
+	 * Disable Admin Notices re-run captured callbacks with call_user_func_array() and can pass
+	 * null, which would be a TypeError for render()'s bool parameter.
+	 */
+	public static function render_notice(): void {
+		self::render();
 	}
 
 	/**

@@ -6,7 +6,7 @@ Tags: csv import, csv export, taxonomy, custom taxonomy, bulk import
 Requires at least: 6.0
 Tested up to: 7.1
 Requires PHP: 8.0
-Stable tag: 2.6.0
+Stable tag: 2.6.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -193,6 +193,9 @@ Only when an administrator runs a command on the **MCP > AI Command** page, the 
 
 == Upgrade Notice ==
 
+= 2.6.1 =
+Fixes a fatal error on PHP 8 when the Disable Admin Notices plugin is active.
+
 = 2.6.0 =
 Adds the free MCP Abilities add-on (off by default, needs the WordPress MCP Adapter) so AI agents can work with any post type or taxonomy, and AI Command to give requests in your own words. User exports now leave out password hashes and user meta unless you tick them.
 
@@ -224,6 +227,10 @@ Adds safer term maintenance and transfer tools, import presets, unused-term clea
 Adds term management and Pro workflows, refreshes translations, and strengthens CSV and permission handling.
 
 == Changelog ==
+
+= 2.6.1 - 03/12/2026 =
+* Fixed: Fatal error (TypeError) on PHP 8 when Disable Admin Notices or a similar notice manager is active.
+* Changed: The dashboard Upgrade to Pro list now matches the current Pro features.
 
 = 2.6.0 - 03/12/2026 =
 * Added (Pro): Term ordering settings card with Admin sort (use the custom order in admin term lists), an administrators-only option, and per-post-type hiding of taxonomies on the ordering screen.
