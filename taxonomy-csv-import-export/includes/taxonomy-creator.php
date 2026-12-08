@@ -28,10 +28,7 @@ class TaxonomyCreator {
 				$slug,
 				$data['post_types'],
 				array(
-					'labels'       => array(
-						'name'          => $data['label'],
-						'singular_name' => $data['singular_label'],
-					),
+					'labels'       => self::build_labels( (string) $data['label'], (string) ( $data['singular_label'] ?? $data['label'] ), (bool) $data['hierarchical'] ),
 					'description'  => $data['description'] ?? '',
 					'hierarchical' => (bool) $data['hierarchical'],
 					'public'       => true,
@@ -42,6 +39,79 @@ class TaxonomyCreator {
 				)
 			);
 		}
+	}
+
+	/**
+	 * Full label set for a registered taxonomy.
+	 *
+	 * With only name and singular_name, WordPress fills every other label with its
+	 * "Category" (hierarchical) or "Tag" wording, so a "Topics" taxonomy would show
+	 * "Add Category" and "Search Categories".
+	 *
+	 * @param string $plural       Plural label, for example "Topics".
+	 * @param string $singular     Singular label, for example "Topic".
+	 * @param bool   $hierarchical Whether the taxonomy behaves like categories.
+	 * @return array<string,string>
+	 */
+	public static function build_labels( string $plural, string $singular, bool $hierarchical ): array {
+		$plural   = '' !== $plural ? $plural : $singular;
+		$singular = '' !== $singular ? $singular : $plural;
+		/* translators: %s: plural taxonomy label, for example Topics. */
+		$search = sprintf( __( 'Search %s', 'taxonomy-csv-import-export' ), $plural );
+		$labels = array(
+			'name'                       => $plural,
+			'singular_name'              => $singular,
+			'menu_name'                  => $plural,
+			'search_items'               => $search,
+			/* translators: %s: plural taxonomy label. */
+			'all_items'                  => sprintf( __( 'All %s', 'taxonomy-csv-import-export' ), $plural ),
+			/* translators: %s: singular taxonomy label. */
+			'edit_item'                  => sprintf( __( 'Edit %s', 'taxonomy-csv-import-export' ), $singular ),
+			/* translators: %s: singular taxonomy label. */
+			'view_item'                  => sprintf( __( 'View %s', 'taxonomy-csv-import-export' ), $singular ),
+			/* translators: %s: singular taxonomy label. */
+			'update_item'                => sprintf( __( 'Update %s', 'taxonomy-csv-import-export' ), $singular ),
+			/* translators: %s: singular taxonomy label. */
+			'add_new_item'               => sprintf( __( 'Add %s', 'taxonomy-csv-import-export' ), $singular ),
+			/* translators: %s: singular taxonomy label. */
+			'new_item_name'              => sprintf( __( 'New %s Name', 'taxonomy-csv-import-export' ), $singular ),
+			/* translators: %s: plural taxonomy label. */
+			'not_found'                  => sprintf( __( 'No %s found.', 'taxonomy-csv-import-export' ), $plural ),
+			/* translators: %s: plural taxonomy label. */
+			'no_terms'                   => sprintf( __( 'No %s', 'taxonomy-csv-import-export' ), $plural ),
+			/* translators: %s: singular taxonomy label. */
+			'filter_by_item'             => sprintf( __( 'Filter by %s', 'taxonomy-csv-import-export' ), $singular ),
+			/* translators: %s: plural taxonomy label. */
+			'items_list'                 => sprintf( __( '%s list', 'taxonomy-csv-import-export' ), $plural ),
+			/* translators: %s: plural taxonomy label. */
+			'items_list_navigation'      => sprintf( __( '%s list navigation', 'taxonomy-csv-import-export' ), $plural ),
+			/* translators: %s: plural taxonomy label. */
+			'back_to_items'              => sprintf( __( '&larr; Go to %s', 'taxonomy-csv-import-export' ), $plural ),
+			/* translators: %s: singular taxonomy label. */
+			'item_link'                  => sprintf( __( '%s Link', 'taxonomy-csv-import-export' ), $singular ),
+			/* translators: %s: singular taxonomy label. */
+			'item_link_description'      => sprintf( __( 'A link to a %s.', 'taxonomy-csv-import-export' ), $singular ),
+			/* translators: %s: singular taxonomy label. */
+			'name_admin_bar'             => $singular,
+		);
+		if ( $hierarchical ) {
+			/* translators: %s: singular taxonomy label. */
+			$labels['parent_item'] = sprintf( __( 'Parent %s', 'taxonomy-csv-import-export' ), $singular );
+			/* translators: %s: singular taxonomy label. */
+			$labels['parent_item_colon'] = sprintf( __( 'Parent %s:', 'taxonomy-csv-import-export' ), $singular );
+		} else {
+			/* translators: %s: plural taxonomy label. */
+			$labels['popular_items'] = sprintf( __( 'Popular %s', 'taxonomy-csv-import-export' ), $plural );
+			/* translators: %s: plural taxonomy label. */
+			$labels['separate_items_with_commas'] = sprintf( __( 'Separate %s with commas', 'taxonomy-csv-import-export' ), $plural );
+			/* translators: %s: plural taxonomy label. */
+			$labels['add_or_remove_items'] = sprintf( __( 'Add or remove %s', 'taxonomy-csv-import-export' ), $plural );
+			/* translators: %s: plural taxonomy label. */
+			$labels['choose_from_most_used'] = sprintf( __( 'Choose from the most used %s', 'taxonomy-csv-import-export' ), $plural );
+			/* translators: %s: plural taxonomy label. */
+			$labels['most_used'] = sprintf( __( 'Most Used %s', 'taxonomy-csv-import-export' ), $plural );
+		}
+		return $labels;
 	}
 
 	public function handle_ajax_save_taxonomy() {

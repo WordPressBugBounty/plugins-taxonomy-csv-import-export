@@ -6,7 +6,7 @@ Tags: csv import, csv export, taxonomy, custom taxonomy, bulk import
 Requires at least: 6.0
 Tested up to: 7.1
 Requires PHP: 8.0
-Stable tag: 2.6.1
+Stable tag: 2.7.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -37,7 +37,8 @@ https://www.youtube.com/watch?v=fFs29XtRRjA
 * **Spreadsheet-friendly CSV** - Comma, semicolon, and tab-separated files are detected automatically, and UTF-16 or Windows-1252 files saved by Excel are converted to UTF-8.
 * **Term paths** - Describe a hierarchy in one column, such as "Clothing > Men > Shirts"; missing parent terms are created.
 * **Import undo** - Review the last five CSV imports and undo one. Undo previews every term first and keeps terms that are now in use.
-* **Visual column mapping** - Match source CSV columns to import fields and ignore columns you do not need.
+* **Term icons** - Give any term an icon (a Dashicons class such as `dashicons-tag`, or a Font Awesome Free solid class such as `fa-graduation-cap`) on the Add and Edit Term screens, in All Terms, and in the term list. Show it on your site with the `[taxocsie_term_icon]` shortcode, or turn on the setting to add it before term names in post term lists, the Categories widget and the Tag Cloud widget. Icons also show on the Academy LMS course category screen.
+* **Visual column mapping** - Match source CSV columns to import fields and ignore columns you do not need. Pro adds your Field Builder fields (for example an icon) as extra import destinations.
 * **Custom taxonomy builder** - Register hierarchical or non-hierarchical taxonomies and attach them to selected post types without code.
 * **Term creation** - Add terms from the plugin workspace, including an AJAX form for quick creation.
 * **All Terms workspace** - Browse, edit, and delete terms from one admin area, with bulk deletion for selected terms.
@@ -74,14 +75,15 @@ Pro features require an eligible license or trial.
 * **Advanced CSV Import** - Preview row-level errors and warnings, check hierarchy, and choose create-only, update-only, or combined imports. Apply prepared rows in bounded background batches, resume paused jobs, and download row-level error reports.
 * **Import presets** - Save per-user column mappings and choose which mapped fields may update existing terms.
 * **XLSX and JSON transfers** - Import and export taxonomy terms in Excel and JSON formats.
-* **Term images** - Add or replace Media Library images on term screens, import images from public URLs, include image URLs in CSV exports, and display images with a shortcode or the Term Image block.
+* **Term images** - Add or replace Media Library images on term screens and in All Terms, import images from public URLs, include image URLs in CSV exports, and display images with a shortcode or the Term Image block. Works with WooCommerce product category thumbnails and Academy LMS course category images.
+* **Term icon CSV transfer** - Export the icon of each term in an `icon` column and import it back, in the standard import, Advanced Import, dry-run preview and import presets.
 * **Term ordering** - Order siblings within each parent group, browse large groups 100 terms at a time, and save in bounded batches. Optionally apply that order to frontend term queries that use WordPress's default sort; explicit query sorts are preserved. Drag a term onto a sibling or a breadcrumb to move it under another parent; the old URLs get redirects. Settings let you show the same order in admin term lists (Admin sort), limit ordering to administrators, and hide the taxonomies of chosen post types from the ordering screen. Polylang language taxonomies, WooCommerce attribute taxonomies and the Co-Authors Plus author taxonomy keep their own order.
 * **Duplicate term management** - Find normalized-name duplicates and read-only similar-spelling or initials suggestions, inspect merge impact, merge with confirmation, and restore from the audit history. Successful merges can also create a redirect from the removed term's old archive URL.
 * **Scheduled remote CSV sync** - Import a bounded remote CSV on a schedule with optional Basic or Bearer authentication and a recent-run log; requires Action Scheduler.
 * **Custom term fields** - Define text, color, image, select, and URL fields and display saved values with a shortcode or the Term Field block.
 * **Post Order drag and drop** - Drag posts into place, sort a whole category in one click (A-Z, Z-A, newest, oldest, reverse), and undo the last change.
 * **Bulk Assign add-on** - Select many posts and add, remove, or replace their terms in one step, with undo for one hour.
-* **Term Meta Transfer** - Preview, export, and import registered scalar metadata for existing terms. Supported ACF taxonomy fields require active ACF and the ACF Term Fields add-on.
+* **Term Meta Transfer** - Preview, export, and import Pro Field Builder fields (columns named `field:key`, for example `field:icon`) and registered scalar metadata for existing terms. Supported ACF taxonomy fields require active ACF and the ACF Term Fields add-on.
 * **Term Maintenance** - Preview bulk term-field changes or copy and move terms between compatible taxonomies, with bounded batches and a conflict-aware restore window.
 * **AI auto tagging** - Suggest existing taxonomy terms through any configured WordPress AI Client text provider. Requires WordPress 7.0 or later and a provider API key; WooCommerce is not required.
 * **Quality Audit rules and report** - Naming rules (longest name, capitalization, forbidden characters, required description and fields), a CSV report, and an optional weekly email with issue counts only.
@@ -129,8 +131,14 @@ Yes. The Free importer detects comma, semicolon, and tab separators from the hea
 = Does this work with large CSV files? =
 CSV imports are subject to the upload, memory, and execution limits configured on your WordPress server. Pro Advanced Import enforces its configured file-size and row limits, processes prepared rows in bounded background batches, and can resume paused or stalled jobs within the job lifetime. Resume is best effort if a process stops between a term write and its saved progress.
 
+= Can I give terms an icon and import it from CSV? =
+Yes. Every term has an Icon field. Enter a Dashicons class (`dashicons-tag`) or a Font Awesome Free solid class (`fa-graduation-cap`; `fa-solid` is added for you). Showing icons, editing them and the term list column are free. Importing and exporting icons in CSV files, with an `icon` column, is a Pro feature. Font Awesome Free solid icons are bundled; Font Awesome Pro, regular or brands icons need to be loaded by your theme.
+
+= Where do term icons show on my site? =
+Use the `[taxocsie_term_icon taxonomy="category" term="news"]` shortcode anywhere. Turn on **Term icons** in Settings to add them before term names in a post's category and tag lists, the Categories widget and the Tag Cloud widget. Dropdown category lists cannot hold an icon.
+
 = Can I import and export taxonomy term images? =
-Yes, with Pro. Add an `image_source` column containing a public HTTP or HTTPS image URL. Import downloads the image into the WordPress Media Library and generates attachment metadata. Export can include the resulting Media Library source URL. WooCommerce product category thumbnails are supported.
+Yes, with Pro. Add an `image_source` column containing a public HTTP or HTTPS image URL. Import downloads the image into the WordPress Media Library and generates attachment metadata. Export can include the resulting Media Library source URL. WooCommerce product category thumbnails and Academy LMS course category images are supported. If an image URL cannot be downloaded, the term is still saved and the error is reported.
 
 = Can a taxonomy term link to a custom page or external website? =
 Yes. Enter a Custom Link while adding or editing any taxonomy term, or supply a `custom_link` CSV column. WordPress-generated term links then use that HTTP(S) URL. The feature can be disabled without deleting saved links from WP Taxonomy Manager Settings.
@@ -193,6 +201,9 @@ Only when an administrator runs a command on the **MCP > AI Command** page, the 
 
 == Upgrade Notice ==
 
+= 2.7.0 =
+Adds term icons (Dashicons or Font Awesome Free), with icons on the front end, in All Terms and on the Academy LMS category screen. Pro: export and import icons and Academy category images in CSV files. Pro: import your Field Builder fields (such as an icon) together with the terms, and transfer them in Term Meta Transfer. Custom taxonomies from Register Taxonomy now show their own names instead of "Category" or "Tag".
+
 = 2.6.1 =
 Fixes a fatal error on PHP 8 when the Disable Admin Notices plugin is active.
 
@@ -227,6 +238,20 @@ Adds safer term maintenance and transfer tools, import presets, unused-term clea
 Adds term management and Pro workflows, refreshes translations, and strengthens CSV and permission handling.
 
 == Changelog ==
+
+= 2.7.0 - 08/12/2026 =
+* Added: Term icons. Every term has an Icon field (Dashicons or Font Awesome Free solid class) on the Add and Edit Term screens, with an Icon column in the term list. Font Awesome Free solid icons are bundled and load only on screens that show an icon.
+* Added: Show term icons on your site with the `[taxocsie_term_icon]` shortcode, or turn on Settings > Term icons to add them before term names in post category and tag lists, the Categories widget and the Tag Cloud widget.
+* Added: All Terms now has Icon and Image columns, and the inline Edit form has Icon and Term image fields with the Media Library picker.
+* Added: Icons show on the Academy LMS course category screen.
+* Added (Pro): Icon CSV export and import in an `icon` column, in the standard import, Advanced Import, dry-run preview, import presets and the Fields to update list. Free keeps the icon fields but ignores the `icon` column.
+* Added (Pro): Academy LMS course category images are exported and imported through the `image_source` column and stay in step with Academy's own category image.
+* Changed: The `image_source` column and the Image source mapping option are now Pro only; the standard import no longer lists them without Pro.
+* Added: Auvrenth Linkwise is listed under More from Auvrenth Studio on the Add-ons screen.
+* Added (Pro): Your Field Builder fields (for example an icon) are now import destinations in the CSV column mapper, shown as "Custom field: Icon". A column named like the field's key or label is matched automatically. Values are checked like Term Meta Transfer (text, hex color, URL, select option, image attachment ID). A rejected value is reported and the term is still created. Values are saved for newly created terms only; use Term Meta Transfer to fill existing terms.
+* Added (Pro): Term Meta Transfer and Term Maintenance now include Field Builder fields as `field:key` columns, for example `field:icon`. Text, color, URL and select fields are supported, and image fields with Pro term-image access. An empty value removes the stored value, as on the term screen.
+* Fixed: Taxonomies created with Register Taxonomy showed WordPress's "Category" or "Tag" wording on their screens, such as "Add Category", "Search Categories" and "No categories found." They now use your own names (for example "Add Topic" and "Search Topics"). Taxonomies you already registered update automatically.
+* Improved: The Term Maintenance field hint now lists `field:key`.
 
 = 2.6.1 - 03/12/2026 =
 * Fixed: Fatal error (TypeError) on PHP 8 when Disable Admin Notices or a similar notice manager is active.

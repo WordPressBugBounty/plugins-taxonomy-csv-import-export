@@ -1075,6 +1075,7 @@ jQuery(function ($) {
 		[ 'description', taxocsieData.fieldDescription ],
 		[ 'parent_slug', taxocsieData.fieldParent ],
 		[ 'custom_link', taxocsieData.fieldLink ],
+		[ 'icon', taxocsieData.fieldIcon ],
 		[ 'image_source', taxocsieData.fieldImage ],
 		[ 'auto_link_keywords', taxocsieData.fieldKeywords ],
 		[ 'path', taxocsieData.fieldPath ]
@@ -1085,10 +1086,18 @@ jQuery(function ($) {
 		description: 'description', desc: 'description',
 		parent: 'parent_slug', parent_slug: 'parent_slug',
 		custom_link: 'custom_link', custom_url: 'custom_link', term_link: 'custom_link',
+		icon: 'icon', term_icon: 'icon', dashicon: 'icon',
 		image: 'image_source', image_url: 'image_source', image_source: 'image_source',
 		auto_link_keywords: 'auto_link_keywords', keywords: 'auto_link_keywords', synonyms: 'auto_link_keywords',
 		term_path: 'path', category_path: 'path'
 	};
+
+	// Pro Field Builder fields of the chosen taxonomy, offered as extra destinations.
+	function builderFieldsForTaxonomy() {
+		var all = taxocsieData.builderFields || {};
+		var list = all[$('#taxonomy').val()];
+		return Array.isArray(list) ? list : [];
+	}
 
 	function normalizeImportHeader(header) {
 		return String(header).replace(/^\uFEFF/, '').trim().toLowerCase().replace(/[ -]/g, '_');
@@ -1180,10 +1189,24 @@ jQuery(function ($) {
 
 	function renderColumnMapper(headers) {
 		var used = {};
+		var builderFields = builderFieldsForTaxonomy();
+		var mappingFields = columnMappingFields.filter(function(field) {
+			return ( field[0] !== 'icon' || taxocsieData.iconTransfer ) && ( field[0] !== 'image_source' || taxocsieData.imageTransfer );
+		}).concat(builderFields.map(function(field) {
+			return [ field.value, String(taxocsieData.fieldCustom || '%s').replace('%s', field.label) ];
+		}));
+		var builderAliases = {};
+		builderFields.forEach(function(field) {
+			(field.aliases || []).forEach(function(alias) {
+				var key = normalizeImportHeader(alias);
+				if (key && !columnHeaderAliases[key] && !builderAliases[key]) builderAliases[key] = field.value;
+			});
+		});
 		$columnMappingRows.empty();
 
 		headers.forEach(function(header, index) {
-			var suggested = columnHeaderAliases[normalizeImportHeader(header)] || 'ignore';
+			var normalized = normalizeImportHeader(header);
+			var suggested = columnHeaderAliases[normalized] || builderAliases[normalized] || 'ignore';
 			if ('ignore' !== suggested && used[suggested]) suggested = 'ignore';
 			if ('ignore' !== suggested) used[suggested] = true;
 
@@ -1193,7 +1216,7 @@ jQuery(function ($) {
 				.attr('name', 'column_mapping[' + index + ']')
 				.attr('aria-label', sourceLabel);
 
-			columnMappingFields.forEach(function(field) {
+			mappingFields.forEach(function(field) {
 				$('<option>').val(field[0]).text(field[1]).prop('selected', field[0] === suggested).appendTo($select);
 			});
 
@@ -1404,6 +1427,11 @@ jQuery(function ($) {
 	$columnMappingRows.on('change', 'select', updateColumnMappingState);
 
     $('#taxonomy').on('change', updateImportWizard);
+    // The mapper lists the chosen taxonomy's custom fields, so rebuild it when the destination changes.
+    $('#taxonomy').on('change', function() {
+        var chosen = $fileInput.get(0) && $fileInput.get(0).files ? $fileInput.get(0).files[0] : null;
+        if (chosen) readColumnMapper(chosen);
+    });
 
     $(document).on('click', '.taxocsie-import-step', function() {
         goToImportStep(Number($(this).data('import-step')));

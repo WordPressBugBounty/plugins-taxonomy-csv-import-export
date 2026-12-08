@@ -8,6 +8,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 use TaxoCSIE\Helper;
 use TaxoCSIE\Premium\TermImageManager;
+use TaxoCSIE\Premium\Admin\TermMetaTransfer;
 
 class Admin {
 
@@ -115,8 +116,12 @@ class Admin {
 		header( 'Content-Type: text/csv' );
 		header( 'Content-Disposition: attachment; filename="' . $taxonomy . '-terms.csv"' );
 
-		$output  = fopen( 'php://output', 'w' );
-		$headers = array( 'name', 'slug', 'description', 'parent_slug', 'custom_link' );
+		$output        = fopen( 'php://output', 'w' );
+		$include_icons = TermIcons::transfer_available();
+		$headers       = array( 'name', 'slug', 'description', 'parent_slug', 'custom_link' );
+		if ( $include_icons ) {
+			$headers[] = 'icon';
+		}
 		if ( $include_images ) {
 			$headers[] = 'image_source';
 		}
@@ -130,6 +135,9 @@ class Admin {
 			$parent_term = $term->parent ? get_term( $term->parent, $taxonomy ) : null;
 			$parent_slug = $parent_term instanceof \WP_Term ? $parent_term->slug : '';
 			$row         = array( Helper::term_text( $term->name ), $term->slug, Helper::term_text( $term->description ), $parent_slug, TermCustomLinks::get( (int) $term->term_id ) );
+			if ( $include_icons ) {
+				$row[] = TermIcons::get( (int) $term->term_id );
+			}
 			if ( $include_images ) {
 				$row[] = TermImageManager::get_source( (int) $term->term_id, $taxonomy );
 			}
@@ -173,7 +181,7 @@ class Admin {
 			wp_die( esc_html__( 'The CSV file is empty.', 'taxonomy-csv-import-export' ) );
 		}
 
-		$aliases           = array(
+		$aliases      = array(
 			'name'               => 'name',
 			'term_name'          => 'name',
 			'title'              => 'name',
@@ -189,13 +197,41 @@ class Admin {
 			'custom_link'        => 'custom_link',
 			'custom_url'         => 'custom_link',
 			'term_link'          => 'custom_link',
+			'icon'               => 'icon',
+			'term_icon'          => 'icon',
+			'dashicon'           => 'icon',
 			'auto_link_keywords' => 'auto_link_keywords',
 			'keywords'           => 'auto_link_keywords',
 			'synonyms'           => 'auto_link_keywords',
 			'term_path'          => 'path',
 			'category_path'      => 'path',
 		);
-		$destinations      = array( 'name', 'slug', 'description', 'parent_slug', 'image_source', 'custom_link', 'auto_link_keywords', 'path' );
+		$destinations = array( 'name', 'slug', 'description', 'parent_slug', 'image_source', 'custom_link', 'icon', 'auto_link_keywords', 'path' );
+		if ( ! TermIcons::transfer_available() ) {
+			// Icon import is a Pro feature.
+			$destinations = array_values( array_diff( $destinations, array( 'icon' ) ) );
+			$aliases      = array_diff( $aliases, array( 'icon' ) );
+		}
+		if ( ! ( class_exists( TermImageManager::class ) && TermImageManager::is_available() ) ) {
+			// Term image import is a Pro feature.
+			$destinations = array_values( array_diff( $destinations, array( 'image_source' ) ) );
+			$aliases      = array_diff( $aliases, array( 'image_source' ) );
+		}
+
+		// Pro Field Builder fields of this taxonomy are extra destinations named "field_<key>".
+		$builder_dest = array();
+		if ( class_exists( TermMetaTransfer::class ) ) {
+			foreach ( TermMetaTransfer::builder_fields( $taxonomy ) as $builder_field ) {
+				$builder_dest[ 'field_' . $builder_field['field'] ] = $builder_field;
+				$destinations[]                                     = 'field_' . $builder_field['field'];
+				// A column named like the field key, its label, or "field:key" maps automatically.
+				foreach ( array( $builder_field['field'], str_replace( '-', '_', sanitize_title( $builder_field['label'] ) ), 'field:' . $builder_field['field'] ) as $alias ) {
+					if ( '' !== $alias && ! isset( $aliases[ $alias ] ) ) {
+						$aliases[ $alias ] = 'field_' . $builder_field['field'];
+					}
+				}
+			}
+		}
 		$submitted_mapping = isset( $_POST['column_mapping'] ) && is_array( $_POST['column_mapping'] )
 			? wp_unslash( $_POST['column_mapping'] )
 			: array();
@@ -238,10 +274,13 @@ class Admin {
 		$images_available = class_exists( TermImageManager::class ) && TermImageManager::is_available();
 		$has_image_column = in_array( 'image_source', $headers, true );
 		$has_link_column  = in_array( 'custom_link', $headers, true );
+		$has_icon_column  = in_array( 'icon', $headers, true );
 		$imported         = array();
 		$skipped          = array();
 		$image_errors     = array();
 		$link_errors      = array();
+		$field_errors     = array();
+		$field_saved      = 0;
 		$rows             = array();
 		$hierarchical     = is_taxonomy_hierarchical( $taxonomy );
 
@@ -285,7 +324,9 @@ class Admin {
 				'ancestors'          => $ancestors,
 				'image_source'       => sanitize_text_field( $data['image_source'] ?? '' ),
 				'custom_link'        => sanitize_text_field( $data['custom_link'] ?? '' ),
+				'icon'               => sanitize_text_field( $data['icon'] ?? '' ),
 				'auto_link_keywords' => (string) ( $data['auto_link_keywords'] ?? '' ),
+				'fields'             => array_intersect_key( array_map( 'strval', $data ), $builder_dest ),
 			);
 		}
 		fclose( $handle ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose
@@ -349,11 +390,11 @@ class Admin {
 					}
 					$created_term  = get_term( (int) $created['term_id'], $taxonomy );
 					$created_ids[] = (int) $created['term_id'];
-					$imported[]    = array( $row_index, $sequence++, $this->import_display_row( $ancestor, $created_term instanceof \WP_Term ? $created_term->slug : '', '', $this->term_slug( $parent_id, $taxonomy ), $has_link_column, $has_image_column ) );
+					$imported[]    = array( $row_index, $sequence++, $this->import_display_row( $ancestor, $created_term instanceof \WP_Term ? $created_term->slug : '', '', $this->term_slug( $parent_id, $taxonomy ), $has_link_column, $has_image_column, '', '', $has_icon_column ) );
 					$parent_id     = (int) $created['term_id'];
 				}
 				$parent_slug = $this->term_slug( $parent_id, $taxonomy );
-				$display_row = $this->import_display_row( $name, $slug, $description, $parent_slug, $has_link_column, $has_image_column, $custom_link, $image_source );
+				$display_row = $this->import_display_row( $name, $slug, $description, $parent_slug, $has_link_column, $has_image_column, $custom_link, $image_source, $has_icon_column, $rows[ $row_index ]['icon'] );
 
 				if ( $path_failed ) {
 					$skipped[] = array( $row_index, $sequence++, $display_row );
@@ -365,7 +406,7 @@ class Admin {
 					? term_exists( $name, $taxonomy, $parent_id )
 					: term_exists( $name, $taxonomy );
 			} else {
-				$display_row = $this->import_display_row( $name, $slug, $description, $parent_slug, $has_link_column, $has_image_column, $custom_link, $image_source );
+				$display_row = $this->import_display_row( $name, $slug, $description, $parent_slug, $has_link_column, $has_image_column, $custom_link, $image_source, $has_icon_column, $rows[ $row_index ]['icon'] );
 
 				/*
 				* Resolve parent slug to ID.
@@ -451,8 +492,27 @@ class Admin {
 				}
 			}
 
+			if ( '' !== trim( $rows[ $row_index ]['icon'] ) ) {
+				TermIcons::set( (int) $inserted['term_id'], $rows[ $row_index ]['icon'] );
+			}
+
 			if ( '' !== trim( $rows[ $row_index ]['auto_link_keywords'] ) ) {
 				TermAutoLinkKeywords::set( (int) $inserted['term_id'], $rows[ $row_index ]['auto_link_keywords'] );
+			}
+
+			// Pro Field Builder values: validated like Term Meta Transfer; a rejected value only warns.
+			foreach ( $rows[ $row_index ]['fields'] as $destination => $raw_value ) {
+				$builder_field = $builder_dest[ $destination ];
+				$clean_value   = TermMetaTransfer::clean_value( $raw_value, $builder_field );
+				if ( is_wp_error( $clean_value ) ) {
+					$field_errors[] = array(
+						'term'    => $name,
+						'message' => $builder_field['label'] . ': ' . $clean_value->get_error_message(),
+					);
+				} elseif ( '' !== (string) $clean_value ) {
+					update_term_meta( (int) $inserted['term_id'], $builder_field['key'], $clean_value );
+					++$field_saved;
+				}
 			}
 
 			$imported[] = array( $row_index, $sequence++, $display_row );
@@ -486,7 +546,10 @@ class Admin {
 		set_transient( 'taxoscie_csv_has_images', $has_image_column, 60 );
 		set_transient( 'taxoscie_csv_image_errors', $image_errors, 60 );
 		set_transient( 'taxoscie_csv_has_custom_links', $has_link_column, 60 );
+		set_transient( 'taxoscie_csv_has_icons', $has_icon_column, 60 );
 		set_transient( 'taxoscie_csv_link_errors', $link_errors, 60 );
+		set_transient( 'taxoscie_csv_field_errors', $field_errors, 60 );
+		set_transient( 'taxoscie_csv_field_saved', $field_saved, 60 );
 
 		wp_safe_redirect(
 			admin_url(
@@ -498,10 +561,13 @@ class Admin {
 	}
 
 	/** Build one row of the import result table. */
-	private function import_display_row( string $name, string $slug, string $description, string $parent_slug, bool $has_link_column, bool $has_image_column, string $custom_link = '', string $image_source = '' ): array {
+	private function import_display_row( string $name, string $slug, string $description, string $parent_slug, bool $has_link_column, bool $has_image_column, string $custom_link = '', string $image_source = '', bool $has_icon_column = false, string $icon = '' ): array {
 		$row = array( $name, $slug, $description, $parent_slug );
 		if ( $has_link_column ) {
 			$row[] = $custom_link;
+		}
+		if ( $has_icon_column ) {
+			$row[] = $icon;
 		}
 		if ( $has_image_column ) {
 			$row[] = $image_source;

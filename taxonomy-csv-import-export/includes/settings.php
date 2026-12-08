@@ -57,6 +57,7 @@ final class Settings {
 			'dry_run_max_rows'             => 5000,
 			'hide_third_party_notices'     => 1,
 			'enable_custom_term_links'     => 1,
+			'show_term_icons_frontend'     => 0,
 			'remote_sync_history_limit'    => 30,
 			'term_order_admin_sort'        => 0,
 			'term_order_admin_only'        => 0,
@@ -153,6 +154,11 @@ final class Settings {
 		return 1 === self::get( 'enable_custom_term_links' );
 	}
 
+	/** Whether term icons are added in front of term links on the site. */
+	public static function term_icons_frontend_enabled(): bool {
+		return 1 === self::get( 'show_term_icons_frontend' );
+	}
+
 	/** Register Settings API fields. */
 	public static function register(): void {
 		register_setting(
@@ -223,6 +229,14 @@ final class Settings {
 			'taxocsie_term_links'
 		);
 
+		add_settings_field(
+			'show_term_icons_frontend',
+			__( 'Term icons', 'taxonomy-csv-import-export' ),
+			array( __CLASS__, 'render_term_icons_field' ),
+			self::PAGE,
+			'taxocsie_term_links'
+		);
+
 		if ( self::can_use_pro_setting( 'taxonomy_ordering' ) ) {
 			add_settings_section(
 				'taxocsie_term_ordering',
@@ -282,6 +296,7 @@ final class Settings {
 			'dry_run_max_rows'             => max( 100, min( 50000, $max_rows ) ),
 			'hide_third_party_notices'     => empty( $input['hide_third_party_notices'] ) ? 0 : 1,
 			'enable_custom_term_links'     => empty( $input['enable_custom_term_links'] ) ? 0 : 1,
+			'show_term_icons_frontend'     => empty( $input['show_term_icons_frontend'] ) ? 0 : 1,
 			'remote_sync_history_limit'    => max( 10, min( 100, $history_limit ) ),
 			'term_order_admin_sort'        => $ordering_ok ? ( empty( $input['term_order_admin_sort'] ) ? 0 : 1 ) : (int) $existing['term_order_admin_sort'],
 			'term_order_admin_only'        => $ordering_ok ? ( empty( $input['term_order_admin_only'] ) ? 0 : 1 ) : (int) $existing['term_order_admin_only'],
@@ -526,6 +541,19 @@ final class Settings {
 			<span class="taxocsie-switch__track" aria-hidden="true"></span>
 		</label>
 		<p class="description"><?php esc_html_e( 'Turning this off preserves saved URLs but restores normal taxonomy archive links.', 'taxonomy-csv-import-export' ); ?></p>
+		<?php
+	}
+
+	/** Render the front-end term icon toggle. */
+	public static function render_term_icons_field(): void {
+		$checked = self::term_icons_frontend_enabled();
+		?>
+		<label class="taxocsie-switch">
+			<span class="taxocsie-switch__text"><?php esc_html_e( 'Show each term\'s icon in front of its name where a post lists its terms and in category lists and tag clouds such as the Categories and Tag Cloud widgets', 'taxonomy-csv-import-export' ); ?></span>
+			<input class="taxocsie-switch__input" type="checkbox" name="<?php echo esc_attr( self::OPTION_NAME ); ?>[show_term_icons_frontend]" value="1" <?php checked( $checked ); ?>>
+			<span class="taxocsie-switch__track" aria-hidden="true"></span>
+		</label>
+		<p class="description"><?php esc_html_e( 'Off by default. You can also place an icon anywhere with the [taxocsie_term_icon] shortcode, for example [taxocsie_term_icon taxonomy="category" term="news"].', 'taxonomy-csv-import-export' ); ?></p>
 		<?php
 	}
 

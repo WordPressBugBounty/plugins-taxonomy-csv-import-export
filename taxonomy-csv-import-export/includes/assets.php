@@ -30,6 +30,28 @@ class Assets {
 		);
 	}
 
+	/**
+	 * Pro Field Builder fields per taxonomy, offered as destinations in the CSV import mapper.
+	 *
+	 * @return array<string,array<int,array{value:string,label:string,aliases:array}>>
+	 */
+	private static function builder_import_fields(): array {
+		$map = array();
+		if ( ! class_exists( \TaxoCSIE\Premium\Admin\TermMetaTransfer::class ) ) {
+			return $map;
+		}
+		foreach ( get_taxonomies( array( 'public' => true ) ) as $taxonomy ) {
+			foreach ( \TaxoCSIE\Premium\Admin\TermMetaTransfer::builder_fields( $taxonomy ) as $column => $field ) {
+				$map[ $taxonomy ][] = array(
+					'value'   => 'field_' . $field['field'],
+					'label'   => $field['label'],
+					'aliases' => array( $field['field'], str_replace( '-', '_', sanitize_title( $field['label'] ) ), $column ),
+				);
+			}
+		}
+		return $map;
+	}
+
 	public function enqueue_taxocsie_taxonomy_scripts( $hook_suffix ) {
 		if ( ! is_string( $hook_suffix ) || false === strpos( $hook_suffix, TAXOCSIE_PLUGIN_SLUG ) ) {
 			return;
@@ -99,9 +121,15 @@ class Assets {
 				'fieldDescription'      => __( 'Description', 'taxonomy-csv-import-export' ),
 				'fieldParent'           => __( 'Parent slug', 'taxonomy-csv-import-export' ),
 				'fieldLink'             => __( 'Custom link', 'taxonomy-csv-import-export' ),
+				'iconTransfer'          => TermIcons::transfer_available(),
+				'imageTransfer'         => class_exists( 'TaxoCSIE\Premium\TermImageManager' ) && \TaxoCSIE\Premium\TermImageManager::is_available(),
+				'fieldIcon'             => __( 'Icon (Dashicons class)', 'taxonomy-csv-import-export' ),
 				'fieldImage'            => __( 'Image source', 'taxonomy-csv-import-export' ),
 				'fieldKeywords'         => __( 'Auto Links keywords', 'taxonomy-csv-import-export' ),
 				'fieldPath'             => __( 'Term path (Parent > Child)', 'taxonomy-csv-import-export' ),
+				'builderFields'         => self::builder_import_fields(),
+				/* translators: %s: custom term field label. */
+				'fieldCustom'           => __( 'Custom field: %s', 'taxonomy-csv-import-export' ),
 				'mappingNameOrPath'     => __( 'Map one CSV column to Name or Term path.', 'taxonomy-csv-import-export' ),
 				'massChooseTaxonomy'    => __( 'Choose a taxonomy first.', 'taxonomy-csv-import-export' ),
 				'massLoading'           => __( 'Loading terms...', 'taxonomy-csv-import-export' ),

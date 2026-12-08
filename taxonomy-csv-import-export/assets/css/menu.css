@@ -2305,7 +2305,7 @@ table.taxocsie-export__preview-table.widefat thead th,
     font-weight: 700;
 }
 
-.taxocsie-all-terms__title .taxocsie-all-terms__image {
+.taxocsie-all-terms__image {
     display: block;
     flex: 0 0 24px;
     width: 24px;
@@ -6100,3 +6100,31 @@ table.taxocsie-enhanced-table:not(.taxocsie-panel__table) thead th {
 }
 .taxocsie-manager-step-heading strong,
 .taxocsie-manager-current-step strong { font-weight: 700; }
+
+.taxocsie-term-edit-fields__icon,
+.taxocsie-term-edit-fields__image {
+    display: block;
+    grid-column: 1 / -1;
+}
+
+.taxocsie-term-edit-icon {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 4px 0;
+}
+
+.taxocsie-term-edit-icon input {
+    flex: 1;
+    max-width: 320px;
+}
+
+.taxocsie-term-edit-fields__label {
+    display: block;
+    font-weight: 600;
+}
+
+.taxocsie-term-edit-fields__image .taxocsie-term-image-preview {
+    height: 96px;
+    width: 96px;
+}
