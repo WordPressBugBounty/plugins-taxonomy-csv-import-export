@@ -123,6 +123,7 @@ class Assets {
 				'fieldLink'             => __( 'Custom link', 'taxonomy-csv-import-export' ),
 				'iconTransfer'          => TermIcons::transfer_available(),
 				'imageTransfer'         => class_exists( 'TaxoCSIE\Premium\TermImageManager' ) && \TaxoCSIE\Premium\TermImageManager::is_available(),
+				'proOnly'               => __( '%s (Pro)', 'taxonomy-csv-import-export' ),
 				'fieldIcon'             => __( 'Icon (Dashicons class)', 'taxonomy-csv-import-export' ),
 				'fieldImage'            => __( 'Image source', 'taxonomy-csv-import-export' ),
 				'fieldKeywords'         => __( 'Auto Links keywords', 'taxonomy-csv-import-export' ),

@@ -35,6 +35,11 @@ final class PromoBanner {
 	 * @return array{id:string,title:string,text:string,button:string,badge:string,url:string,ends:int}|array{}
 	 */
 	private static function offer(): array {
+		// Banner switched off. Remove this line to bring the offer back.
+		if ( true ) {
+			return array();
+		}
+
 		$offer = array(
 			'id'     => 'black-friday-2026',
 			'title'  => __( 'Black Friday: 50% off WP Taxonomy Manager Pro', 'taxonomy-csv-import-export' ),

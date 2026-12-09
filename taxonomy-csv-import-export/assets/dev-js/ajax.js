@@ -1190,9 +1190,10 @@ jQuery(function ($) {
 	function renderColumnMapper(headers) {
 		var used = {};
 		var builderFields = builderFieldsForTaxonomy();
-		var mappingFields = columnMappingFields.filter(function(field) {
-			return ( field[0] !== 'icon' || taxocsieData.iconTransfer ) && ( field[0] !== 'image_source' || taxocsieData.imageTransfer );
-		}).concat(builderFields.map(function(field) {
+		var isLockedField = function(key) {
+			return ( 'icon' === key && !taxocsieData.iconTransfer ) || ( 'image_source' === key && !taxocsieData.imageTransfer );
+		};
+		var mappingFields = columnMappingFields.concat(builderFields.map(function(field) {
 			return [ field.value, String(taxocsieData.fieldCustom || '%s').replace('%s', field.label) ];
 		}));
 		var builderAliases = {};
@@ -1207,6 +1208,7 @@ jQuery(function ($) {
 		headers.forEach(function(header, index) {
 			var normalized = normalizeImportHeader(header);
 			var suggested = columnHeaderAliases[normalized] || builderAliases[normalized] || 'ignore';
+			if (isLockedField(suggested)) suggested = 'ignore';
 			if ('ignore' !== suggested && used[suggested]) suggested = 'ignore';
 			if ('ignore' !== suggested) used[suggested] = true;
 
@@ -1217,7 +1219,9 @@ jQuery(function ($) {
 				.attr('aria-label', sourceLabel);
 
 			mappingFields.forEach(function(field) {
-				$('<option>').val(field[0]).text(field[1]).prop('selected', field[0] === suggested).appendTo($select);
+				var locked = isLockedField(field[0]);
+				var label = locked ? String(taxocsieData.proOnly || '%s (Pro)').replace('%s', field[1]) : field[1];
+				$('<option>').val(field[0]).text(label).prop('disabled', locked).prop('selected', field[0] === suggested).appendTo($select);
 			});
 
 			$row.append($('<th scope="row">').text(sourceLabel));

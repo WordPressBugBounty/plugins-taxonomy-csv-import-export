@@ -6,7 +6,7 @@ Tags: csv import, csv export, taxonomy, custom taxonomy, bulk import
 Requires at least: 6.0
 Tested up to: 7.1
 Requires PHP: 8.0
-Stable tag: 2.7.0
+Stable tag: 2.7.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -201,6 +201,9 @@ Only when an administrator runs a command on the **MCP > AI Command** page, the 
 
 == Upgrade Notice ==
 
+= 2.7.1 =
+Turns off the Black Friday banner and shows Pro-only import columns as disabled options.
+
 = 2.7.0 =
 Adds term icons (Dashicons or Font Awesome Free), with icons on the front end, in All Terms and on the Academy LMS category screen. Pro: export and import icons and Academy category images in CSV files. Pro: import your Field Builder fields (such as an icon) together with the terms, and transfer them in Term Meta Transfer. Custom taxonomies from Register Taxonomy now show their own names instead of "Category" or "Tag".
 
@@ -238,6 +241,10 @@ Adds safer term maintenance and transfer tools, import presets, unused-term clea
 Adds term management and Pro workflows, refreshes translations, and strengthens CSV and permission handling.
 
 == Changelog ==
+
+= 2.7.1 - 09/12/2026 =
+* Changed: The Black Friday offer banner is turned off.
+* Changed: Without Pro, the Icon and Image source options in the import column mapping show as disabled "(Pro)" options instead of being hidden.
 
 = 2.7.0 - 08/12/2026 =
 * Added: Term icons. Every term has an Icon field (Dashicons or Font Awesome Free solid class) on the Add and Edit Term screens, with an Icon column in the term list. Font Awesome Free solid icons are bundled and load only on screens that show an icon.
