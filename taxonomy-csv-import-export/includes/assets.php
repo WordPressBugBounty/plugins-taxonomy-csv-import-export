@@ -49,6 +49,17 @@ class Assets {
 				);
 			}
 		}
+		// Custom term meta keys from Settings apply to every taxonomy.
+		foreach ( \TaxoCSIE\Premium\Admin\TermMetaTransfer::custom_meta_fields() as $destination => $field ) {
+			foreach ( get_taxonomies( array( 'public' => true ) ) as $taxonomy ) {
+				$map[ $taxonomy ][] = array(
+					'value'   => $destination,
+					'label'   => $field['key'],
+					'display' => $field['label'],
+					'aliases' => array( $field['key'], 'meta:' . $field['key'] ),
+				);
+			}
+		}
 		return $map;
 	}
 

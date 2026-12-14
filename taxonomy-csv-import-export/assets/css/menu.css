@@ -6128,3 +6128,36 @@ table.taxocsie-enhanced-table:not(.taxocsie-panel__table) thead th {
     height: 96px;
     width: 96px;
 }
+
+/* Export preview: sortable headings line up with the left-aligned cells. */
+.taxocsie-export__preview-table thead th {
+    text-align: left;
+}
+
+.taxocsie-export__preview-table .taxocsie-sortable-column button {
+    justify-content: flex-start;
+    padding-left: 0;
+    padding-right: 0;
+    text-align: left;
+}
+
+/* Extra icon and custom meta columns scroll sideways instead of being clipped. */
+.taxocsie-export__preview-tablewrap {
+    overflow-x: auto;
+}
+
+/* Import report: headings line up with the cells, and extra columns scroll sideways. */
+.taxocsie-result__title + .taxocsie-panel__tablewrap {
+    overflow-x: auto;
+}
+
+.taxocsie-result__title + .taxocsie-panel__tablewrap table thead th {
+    text-align: left;
+}
+
+.taxocsie-result__title + .taxocsie-panel__tablewrap .taxocsie-sortable-column button {
+    justify-content: flex-start;
+    padding-left: 0;
+    padding-right: 0;
+    text-align: left;
+}

@@ -1013,9 +1013,22 @@ jQuery(function ($) {
                 html += '<div class="taxocsie-export__preview-tablewrap">';
                 html += '<table class="widefat striped taxocsie-export__preview-table taxocsie-enhanced-table">';
                 html += '<thead><tr><th>#</th><th>Name</th><th>Slug</th><th>Description</th><th>Parent Slug</th><th>Custom Link</th>';
+                var hasIcon = 'icon' in rows[0];
+                var hasKeywords = 'auto_link_keywords' in rows[0];
+                var metaKeys = Object.keys(rows[0].meta || {});
+                if (hasIcon) {
+                    html += '<th>Icon</th>';
+                }
                 if (includeImages) {
                     html += '<th>Image Source</th>';
                 }
+                if (hasKeywords) {
+                    html += '<th>Auto Link Keywords</th>';
+                }
+                html += '<th>Term ID</th><th>Count</th>';
+                $.each(metaKeys, function (k, key) {
+                    html += '<th>' + escHtml(key) + '</th>';
+                });
                 html += '</tr></thead>';
                 html += '<tbody>';
 
@@ -1027,9 +1040,20 @@ jQuery(function ($) {
                     html += '<td>' + (row.description ? escHtml(row.description) : '<span class="taxocsie-muted">—</span>') + '</td>';
                     html += '<td>' + (row.parent_slug ? escHtml(row.parent_slug) : '<span class="taxocsie-muted">—</span>') + '</td>';
                     html += '<td>' + (row.custom_link ? escHtml(row.custom_link) : '<span class="taxocsie-muted">&mdash;</span>') + '</td>';
+                    if (hasIcon) {
+                        html += '<td>' + (row.icon ? escHtml(row.icon) : '<span class="taxocsie-muted">&mdash;</span>') + '</td>';
+                    }
                     if (includeImages) {
                         html += '<td>' + (row.image_source ? escHtml(row.image_source) : '<span class="taxocsie-muted">&mdash;</span>') + '</td>';
                     }
+                    if (hasKeywords) {
+                        html += '<td>' + (row.auto_link_keywords ? escHtml(row.auto_link_keywords) : '<span class="taxocsie-muted">&mdash;</span>') + '</td>';
+                    }
+                    html += '<td>' + escHtml(String(row.term_id)) + '</td>';
+                    html += '<td>' + escHtml(String(row.count)) + '</td>';
+                    $.each(metaKeys, function (k, key) {
+                        html += '<td>' + (row.meta[key] ? escHtml(row.meta[key]) : '<span class="taxocsie-muted">&mdash;</span>') + '</td>';
+                    });
                     html += '</tr>';
                 });
 
@@ -1194,7 +1218,7 @@ jQuery(function ($) {
 			return ( 'icon' === key && !taxocsieData.iconTransfer ) || ( 'image_source' === key && !taxocsieData.imageTransfer );
 		};
 		var mappingFields = columnMappingFields.concat(builderFields.map(function(field) {
-			return [ field.value, String(taxocsieData.fieldCustom || '%s').replace('%s', field.label) ];
+			return [ field.value, field.display || String(taxocsieData.fieldCustom || '%s').replace('%s', field.label) ];
 		}));
 		var builderAliases = {};
 		builderFields.forEach(function(field) {

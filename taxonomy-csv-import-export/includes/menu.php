@@ -880,6 +880,17 @@ class Menu {
 						<div class="taxocsie-csv-only-note tw-mt-4 tw-rounded-xl tw-border tw-border-slate-200 tw-bg-slate-50 tw-p-4 tw-text-sm tw-text-slate-600">
 							<strong class="tw-text-slate-800"><?php esc_html_e( 'Custom term links', 'taxonomy-csv-import-export' ); ?></strong>
 							<p class="tw-mb-0 tw-mt-1"><?php esc_html_e( 'Add an optional custom_link column with an internal or external HTTP(S) URL. Imported links replace the normal term archive URL.', 'taxonomy-csv-import-export' ); ?></p>
+							<?php
+							$custom_meta_keys = class_exists( \TaxoCSIE\Premium\Admin\TermMetaTransfer::class ) ? array_column( \TaxoCSIE\Premium\Admin\TermMetaTransfer::custom_meta_fields(), 'key' ) : array();
+							if ( $custom_meta_keys ) :
+								?>
+								<p class="tw-mb-0 tw-mt-1">
+									<?php
+									/* translators: %s: comma-separated term meta keys. */
+									echo esc_html( sprintf( __( 'Custom meta columns from Settings are also accepted: %s.', 'taxonomy-csv-import-export' ), implode( ', ', $custom_meta_keys ) ) );
+									?>
+								</p>
+							<?php endif; ?>
 						</div>
 
 						<div class="taxocsie-csv-only-note tw-mt-4 tw-rounded-xl tw-border tw-border-slate-200 tw-bg-slate-50 tw-p-4 tw-text-sm tw-text-slate-600">
@@ -936,6 +947,8 @@ class Menu {
 					$link_errors  = get_transient( 'taxoscie_csv_link_errors' );
 					$field_errors = get_transient( 'taxoscie_csv_field_errors' );
 					$field_saved  = (int) get_transient( 'taxoscie_csv_field_saved' );
+					$extra_heads  = get_transient( 'taxoscie_csv_extra_columns' );
+					$extra_heads  = is_array( $extra_heads ) ? $extra_heads : array();
 
 					$csv_data     = is_array( $csv_data ) ? $csv_data : array();
 					$skipped_data = is_array( $skipped_data ) ? $skipped_data : array();
@@ -1064,6 +1077,9 @@ class Menu {
 										<?php if ( $has_images ) : ?>
 											<th><?php esc_html_e( 'Image Source', 'taxonomy-csv-import-export' ); ?></th>
 										<?php endif; ?>
+										<?php foreach ( $extra_heads as $extra_head ) : ?>
+											<th><?php echo esc_html( $extra_head ); ?></th>
+										<?php endforeach; ?>
 									</tr>
 								</thead>
 
@@ -1142,6 +1158,9 @@ class Menu {
 										<?php if ( $has_images ) : ?>
 											<th><?php esc_html_e( 'Image Source', 'taxonomy-csv-import-export' ); ?></th>
 										<?php endif; ?>
+										<?php foreach ( $extra_heads as $extra_head ) : ?>
+											<th><?php echo esc_html( $extra_head ); ?></th>
+										<?php endforeach; ?>
 									</tr>
 								</thead>
 
@@ -1854,10 +1873,10 @@ class Menu {
 				</div>
 				<?php
 				$show_image_column = class_exists( 'TaxoCSIE\Premium\TermImageManager' ) && \TaxoCSIE\Premium\TermImageManager::is_available();
-				$table_columns     = $show_image_column ? 9 : 8;
+				$table_columns     = $show_image_column ? 10 : 9;
 				?>
 				<div class="taxocsie-all-terms__scroll"><table class="wp-list-table widefat taxocsie-all-terms__table">
-					<thead><tr><th scope="col" class="taxocsie-select-column"><input type="checkbox" class="taxocsie-terms-select-all" aria-label="<?php esc_attr_e( 'Select all terms on this page', 'taxonomy-csv-import-export' ); ?>" <?php disabled( ! $terms ); ?>></th><th scope="col"><?php esc_html_e( 'Term', 'taxonomy-csv-import-export' ); ?></th><th scope="col"><?php esc_html_e( 'Taxonomy', 'taxonomy-csv-import-export' ); ?></th><th scope="col"><?php esc_html_e( 'Slug', 'taxonomy-csv-import-export' ); ?></th><th scope="col"><?php esc_html_e( 'Parent', 'taxonomy-csv-import-export' ); ?></th><th scope="col"><?php esc_html_e( 'Icon', 'taxonomy-csv-import-export' ); ?></th><?php if ( $show_image_column ) : ?>
+					<thead><tr><th scope="col" class="taxocsie-select-column"><input type="checkbox" class="taxocsie-terms-select-all" aria-label="<?php esc_attr_e( 'Select all terms on this page', 'taxonomy-csv-import-export' ); ?>" <?php disabled( ! $terms ); ?>></th><th scope="col"><?php esc_html_e( 'ID', 'taxonomy-csv-import-export' ); ?></th><th scope="col"><?php esc_html_e( 'Term', 'taxonomy-csv-import-export' ); ?></th><th scope="col"><?php esc_html_e( 'Taxonomy', 'taxonomy-csv-import-export' ); ?></th><th scope="col"><?php esc_html_e( 'Slug', 'taxonomy-csv-import-export' ); ?></th><th scope="col"><?php esc_html_e( 'Parent', 'taxonomy-csv-import-export' ); ?></th><th scope="col"><?php esc_html_e( 'Icon', 'taxonomy-csv-import-export' ); ?></th><?php if ( $show_image_column ) : ?>
 <th scope="col"><?php esc_html_e( 'Image', 'taxonomy-csv-import-export' ); ?></th>
 <?php endif; ?>
 <th scope="col"><?php esc_html_e( 'Count', 'taxonomy-csv-import-export' ); ?></th><th scope="col"><?php esc_html_e( 'Actions', 'taxonomy-csv-import-export' ); ?></th></tr></thead>
@@ -1889,6 +1908,7 @@ class Menu {
 						?>
 					<tr class="taxocsie-all-terms__row<?php echo $term_key === $last_term_key ? ' taxocsie-all-terms__row--last' : ''; ?>">
 						<td class="taxocsie-select-column"><input type="checkbox" class="taxocsie-term-select" form="taxocsie-terms-bulk-form" name="term_ids[]" value="<?php echo esc_attr( $term->term_id ); ?>" aria-label="<?php echo esc_attr( sprintf( /* translators: %s: term or taxonomy name. */ __( 'Select %s', 'taxonomy-csv-import-export' ), $term->name ) ); ?>" <?php disabled( ! $can_delete ); ?>></td>
+						<td><?php echo esc_html( $term->term_id ); ?></td>
 						<td><span class="taxocsie-all-terms__title"><strong><?php echo esc_html( $term->name ); ?></strong></span>
 						<?php
 						if ( $term->description ) :

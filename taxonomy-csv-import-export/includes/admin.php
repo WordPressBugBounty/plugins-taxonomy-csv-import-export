@@ -129,6 +129,14 @@ class Admin {
 		if ( $include_keywords ) {
 			$headers[] = 'auto_link_keywords';
 		}
+		// Custom term meta keys (Settings) export as one column per key.
+		$meta_columns = class_exists( TermMetaTransfer::class ) ? TermMetaTransfer::custom_meta_fields() : array();
+		// Read-only reference columns; every import ignores them.
+		$headers[] = 'term_id';
+		$headers[] = 'count';
+		foreach ( $meta_columns as $meta_field ) {
+			$headers[] = $meta_field['key'];
+		}
 		fputcsv( $output, $headers, ',', '"', '' );
 
 		foreach ( $terms as $term ) {
@@ -143,6 +151,12 @@ class Admin {
 			}
 			if ( $include_keywords ) {
 				$row[] = TermAutoLinkKeywords::to_cell( (int) $term->term_id );
+			}
+			$row[] = (int) $term->term_id;
+			$row[] = (int) $term->count;
+			foreach ( $meta_columns as $meta_field ) {
+				$meta_value = get_term_meta( (int) $term->term_id, $meta_field['key'], true );
+				$row[]      = is_scalar( $meta_value ) ? (string) $meta_value : '';
 			}
 			fputcsv( $output, array_map( array( Helper::class, 'csv_safe_cell' ), $row ), ',', '"', '' );
 		}
@@ -228,6 +242,19 @@ class Admin {
 				foreach ( array( $builder_field['field'], str_replace( '-', '_', sanitize_title( $builder_field['label'] ) ), 'field:' . $builder_field['field'] ) as $alias ) {
 					if ( '' !== $alias && ! isset( $aliases[ $alias ] ) ) {
 						$aliases[ $alias ] = 'field_' . $builder_field['field'];
+					}
+				}
+			}
+		}
+		// Custom term meta keys from Settings: destinations "meta_<key>", matched by "<key>" or "meta:<key>".
+		if ( class_exists( TermMetaTransfer::class ) ) {
+			foreach ( TermMetaTransfer::custom_meta_fields() as $destination => $meta_field ) {
+				$builder_dest[ $destination ] = $meta_field;
+				$destinations[]               = $destination;
+				foreach ( array( $meta_field['key'], 'meta:' . $meta_field['key'] ) as $alias ) {
+					$alias = str_replace( array( ' ', '-' ), '_', strtolower( $alias ) );
+					if ( ! isset( $aliases[ $alias ] ) ) {
+						$aliases[ $alias ] = $destination;
 					}
 				}
 			}
@@ -361,6 +388,18 @@ class Admin {
 			)
 			: array_keys( $rows );
 
+		// Extra report columns: auto link keywords, Field Builder fields and custom meta mapped in this file.
+		$extra_columns = array();
+		if ( in_array( 'auto_link_keywords', $headers, true ) ) {
+			$extra_columns['auto_link_keywords'] = __( 'Auto Link Keywords', 'taxonomy-csv-import-export' );
+		}
+		foreach ( $builder_dest as $destination => $extra_field ) {
+			if ( in_array( $destination, $headers, true ) ) {
+				$extra_columns[ $destination ] = 0 === strpos( $destination, 'meta_' ) ? $extra_field['key'] : $extra_field['label'];
+			}
+		}
+		$extra_blank = array_fill( 0, count( $extra_columns ), '' );
+
 		$created_ids = array();
 		$sequence    = 0;
 		foreach ( $order as $row_index ) {
@@ -390,11 +429,11 @@ class Admin {
 					}
 					$created_term  = get_term( (int) $created['term_id'], $taxonomy );
 					$created_ids[] = (int) $created['term_id'];
-					$imported[]    = array( $row_index, $sequence++, $this->import_display_row( $ancestor, $created_term instanceof \WP_Term ? $created_term->slug : '', '', $this->term_slug( $parent_id, $taxonomy ), $has_link_column, $has_image_column, '', '', $has_icon_column ) );
+					$imported[]    = array( $row_index, $sequence++, array_merge( $this->import_display_row( $ancestor, $created_term instanceof \WP_Term ? $created_term->slug : '', '', $this->term_slug( $parent_id, $taxonomy ), $has_link_column, $has_image_column, '', '', $has_icon_column ), $extra_blank ) );
 					$parent_id     = (int) $created['term_id'];
 				}
 				$parent_slug = $this->term_slug( $parent_id, $taxonomy );
-				$display_row = $this->import_display_row( $name, $slug, $description, $parent_slug, $has_link_column, $has_image_column, $custom_link, $image_source, $has_icon_column, $rows[ $row_index ]['icon'] );
+				$display_row = array_merge( $this->import_display_row( $name, $slug, $description, $parent_slug, $has_link_column, $has_image_column, $custom_link, $image_source, $has_icon_column, $rows[ $row_index ]['icon'] ), $this->import_extra_cells( $extra_columns, $rows[ $row_index ] ) );
 
 				if ( $path_failed ) {
 					$skipped[] = array( $row_index, $sequence++, $display_row );
@@ -406,7 +445,7 @@ class Admin {
 					? term_exists( $name, $taxonomy, $parent_id )
 					: term_exists( $name, $taxonomy );
 			} else {
-				$display_row = $this->import_display_row( $name, $slug, $description, $parent_slug, $has_link_column, $has_image_column, $custom_link, $image_source, $has_icon_column, $rows[ $row_index ]['icon'] );
+				$display_row = array_merge( $this->import_display_row( $name, $slug, $description, $parent_slug, $has_link_column, $has_image_column, $custom_link, $image_source, $has_icon_column, $rows[ $row_index ]['icon'] ), $this->import_extra_cells( $extra_columns, $rows[ $row_index ] ) );
 
 				/*
 				* Resolve parent slug to ID.
@@ -509,6 +548,11 @@ class Admin {
 						'term'    => $name,
 						'message' => $builder_field['label'] . ': ' . $clean_value->get_error_message(),
 					);
+				} elseif ( 'meta' === $builder_field['kind'] && ! current_user_can( 'edit_term_meta', (int) $inserted['term_id'], $builder_field['key'] ) ) {
+					$field_errors[] = array(
+						'term'    => $name,
+						'message' => $builder_field['label'] . ': ' . __( 'You cannot edit this field.', 'taxonomy-csv-import-export' ),
+					);
 				} elseif ( '' !== (string) $clean_value ) {
 					update_term_meta( (int) $inserted['term_id'], $builder_field['key'], $clean_value );
 					++$field_saved;
@@ -547,6 +591,7 @@ class Admin {
 		set_transient( 'taxoscie_csv_image_errors', $image_errors, 60 );
 		set_transient( 'taxoscie_csv_has_custom_links', $has_link_column, 60 );
 		set_transient( 'taxoscie_csv_has_icons', $has_icon_column, 60 );
+		set_transient( 'taxoscie_csv_extra_columns', array_values( $extra_columns ), 60 );
 		set_transient( 'taxoscie_csv_link_errors', $link_errors, 60 );
 		set_transient( 'taxoscie_csv_field_errors', $field_errors, 60 );
 		set_transient( 'taxoscie_csv_field_saved', $field_saved, 60 );
@@ -573,6 +618,15 @@ class Admin {
 			$row[] = $image_source;
 		}
 		return $row;
+	}
+
+	/** Report cells for the extra columns, as written in the CSV row. */
+	private function import_extra_cells( array $columns, array $row ): array {
+		$cells = array();
+		foreach ( array_keys( $columns ) as $destination ) {
+			$cells[] = 'auto_link_keywords' === $destination ? (string) $row['auto_link_keywords'] : (string) ( $row['fields'][ $destination ] ?? '' );
+		}
+		return $cells;
 	}
 
 	private function term_slug( int $term_id, string $taxonomy ): string {
@@ -860,6 +914,11 @@ class Admin {
 			wp_send_json_error( esc_html__( 'Failed to fetch terms.', 'taxonomy-csv-import-export' ) );
 		}
 
+		$include_icons = TermIcons::transfer_available();
+		$meta_columns  = class_exists( TermMetaTransfer::class ) ? TermMetaTransfer::custom_meta_fields() : array();
+
+		$include_keywords = AddonSettings::is_enabled( 'auto_links' );
+
 		$rows = array();
 		foreach ( $terms as $term ) {
 			$parent_term = $term->parent ? get_term( $term->parent, $taxonomy ) : null;
@@ -870,8 +929,20 @@ class Admin {
 				'parent_slug' => ( $parent_term && ! is_wp_error( $parent_term ) ) ? $parent_term->slug : '',
 				'custom_link' => TermCustomLinks::get( (int) $term->term_id ),
 			);
+			if ( $include_icons ) {
+				$row['icon'] = TermIcons::get( (int) $term->term_id );
+			}
 			if ( $include_images ) {
 				$row['image_source'] = TermImageManager::get_source( (int) $term->term_id, $taxonomy );
+			}
+			if ( $include_keywords ) {
+				$row['auto_link_keywords'] = TermAutoLinkKeywords::to_cell( (int) $term->term_id );
+			}
+			$row['term_id'] = (int) $term->term_id;
+			$row['count']   = (int) $term->count;
+			foreach ( $meta_columns as $meta_field ) {
+				$meta_value                        = get_term_meta( (int) $term->term_id, $meta_field['key'], true );
+				$row['meta'][ $meta_field['key'] ] = is_scalar( $meta_value ) ? (string) $meta_value : '';
 			}
 			$rows[] = $row;
 		}

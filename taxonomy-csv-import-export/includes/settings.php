@@ -62,7 +62,76 @@ final class Settings {
 			'term_order_admin_sort'        => 0,
 			'term_order_admin_only'        => 0,
 			'term_order_hidden_post_types' => array(),
+			'custom_meta_keys'             => '',
 		);
+	}
+
+	/**
+	 * Custom term meta keys configured for import, export and Term Meta Transfer.
+	 *
+	 * @return string[]
+	 */
+	public static function custom_meta_keys(): array {
+		$value = self::get_all()['custom_meta_keys'] ?? '';
+
+		return is_string( $value ) ? self::clean_meta_keys( $value ) : array();
+	}
+
+	/**
+	 * Validate a newline-separated list of term meta keys.
+	 *
+	 * Keys starting with an underscore or "taxocsie_" are rejected, so private and
+	 * plugin-owned meta can never be targeted.
+	 *
+	 * @param string $raw Raw textarea value.
+	 * @return string[] Unique valid keys, at most 20.
+	 */
+	public static function clean_meta_keys( string $raw ): array {
+		$keys = array();
+		foreach ( preg_split( '/\R/', $raw ) as $line ) {
+			$key = trim( $line );
+			if ( ! preg_match( '/^[a-zA-Z0-9][a-zA-Z0-9_\-]{0,63}$/', $key ) || str_starts_with( $key, 'taxocsie_' ) ) {
+				continue;
+			}
+			$keys[ $key ] = $key;
+			if ( count( $keys ) >= 20 ) {
+				break;
+			}
+		}
+
+		return array_values( $keys );
+	}
+
+	/**
+	 * Register the configured keys as term meta so Term Meta Transfer lists them.
+	 *
+	 * Hooked from the Premium bootstrap, and re-checks Pro access.
+	 */
+	public static function register_custom_meta_keys(): void {
+		if ( ! self::can_use_pro_setting( self::ADVANCED_IMPORT_FEATURE ) ) {
+			return;
+		}
+		$keys = self::custom_meta_keys();
+		if ( ! $keys ) {
+			return;
+		}
+		foreach ( get_taxonomies() as $taxonomy ) {
+			foreach ( $keys as $key ) {
+				if ( registered_meta_key_exists( 'term', $key, $taxonomy ) ) {
+					continue;
+				}
+				register_term_meta(
+					$taxonomy,
+					$key,
+					array(
+						'type'              => 'string',
+						'single'            => true,
+						'sanitize_callback' => 'sanitize_text_field',
+						'show_in_rest'      => false,
+					)
+				);
+			}
+		}
 	}
 
 	/**
@@ -197,6 +266,15 @@ final class Settings {
 				'taxocsie_import_safety',
 				array( 'label_for' => 'taxocsie-setting-dry-run-max-rows' )
 			);
+
+			add_settings_field(
+				'custom_meta_keys',
+				__( 'Custom term meta keys', 'taxonomy-csv-import-export' ),
+				array( __CLASS__, 'render_custom_meta_keys_field' ),
+				self::PAGE,
+				'taxocsie_import_safety',
+				array( 'label_for' => 'taxocsie-setting-custom-meta-keys' )
+			);
 		}
 
 		add_settings_section(
@@ -291,7 +369,11 @@ final class Settings {
 			$hidden_types = array_values( array_intersect( array_map( 'sanitize_key', $input['term_order_hidden_post_types'] ), get_post_types() ) );
 		}
 
+		$meta_keys = self::can_use_pro_setting( self::ADVANCED_IMPORT_FEATURE ) && isset( $input['custom_meta_keys'] ) && is_scalar( $input['custom_meta_keys'] )
+			? self::clean_meta_keys( (string) $input['custom_meta_keys'] ) : self::clean_meta_keys( (string) $existing['custom_meta_keys'] );
+
 		return array(
+			'custom_meta_keys'             => implode( "\n", $meta_keys ),
 			'dry_run_max_file_size_mb'     => max( 1, min( 100, $file_size ) ),
 			'dry_run_max_rows'             => max( 100, min( 50000, $max_rows ) ),
 			'hide_third_party_notices'     => empty( $input['hide_third_party_notices'] ) ? 0 : 1,
@@ -515,6 +597,15 @@ final class Settings {
 			<span class="taxocsie-input-group__unit"><?php esc_html_e( 'rows', 'taxonomy-csv-import-export' ); ?></span>
 		</span>
 		<p class="description"><?php esc_html_e( 'Allowed range: 100–50,000 CSV data rows.', 'taxonomy-csv-import-export' ); ?></p>
+		<?php
+	}
+
+	/** Render the custom term meta keys field. */
+	public static function render_custom_meta_keys_field(): void {
+		$value = implode( "\n", self::custom_meta_keys() );
+		?>
+		<textarea id="taxocsie-setting-custom-meta-keys" class="code" rows="3" cols="30" style="width:100%;max-width:22em;" name="<?php echo esc_attr( self::OPTION_NAME ); ?>[custom_meta_keys]" placeholder="voxel_icon"><?php echo esc_textarea( $value ); ?></textarea>
+		<p class="description"><?php esc_html_e( 'One key per line, up to 20 (for example voxel_icon). Keys starting with _ or taxocsie_ are ignored. Empty CSV cells never erase an existing value.', 'taxonomy-csv-import-export' ); ?></p>
 		<?php
 	}
 

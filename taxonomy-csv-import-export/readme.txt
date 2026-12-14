@@ -6,7 +6,7 @@ Tags: csv import, csv export, taxonomy, custom taxonomy, bulk import
 Requires at least: 6.0
 Tested up to: 7.1
 Requires PHP: 8.0
-Stable tag: 2.7.1
+Stable tag: 2.7.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -83,7 +83,7 @@ Pro features require an eligible license or trial.
 * **Custom term fields** - Define text, color, image, select, and URL fields and display saved values with a shortcode or the Term Field block.
 * **Post Order drag and drop** - Drag posts into place, sort a whole category in one click (A-Z, Z-A, newest, oldest, reverse), and undo the last change.
 * **Bulk Assign add-on** - Select many posts and add, remove, or replace their terms in one step, with undo for one hour.
-* **Term Meta Transfer** - Preview, export, and import Pro Field Builder fields (columns named `field:key`, for example `field:icon`) and registered scalar metadata for existing terms. Supported ACF taxonomy fields require active ACF and the ACF Term Fields add-on.
+* **Term Meta Transfer** - Preview, export, and import Pro Field Builder fields (columns named `field:key`, for example `field:icon`) and registered scalar metadata for existing terms. Add your own keys (such as the Voxel theme's `voxel_icon`) under Settings > Custom term meta keys to get `meta:<key>` columns. Empty `meta:` cells are skipped and never erase a stored value. Supported ACF taxonomy fields require active ACF and the ACF Term Fields add-on.
 * **Term Maintenance** - Preview bulk term-field changes or copy and move terms between compatible taxonomies, with bounded batches and a conflict-aware restore window.
 * **AI auto tagging** - Suggest existing taxonomy terms through any configured WordPress AI Client text provider. Requires WordPress 7.0 or later and a provider API key; WooCommerce is not required.
 * **Quality Audit rules and report** - Naming rules (longest name, capitalization, forbidden characters, required description and fields), a CSV report, and an optional weekly email with issue counts only.
@@ -241,6 +241,18 @@ Adds safer term maintenance and transfer tools, import presets, unused-term clea
 Adds term management and Pro workflows, refreshes translations, and strengthens CSV and permission handling.
 
 == Changelog ==
+
+= 2.7.2 - 14/12/2026 =
+* Added: Term ID and post count columns in the CSV, Excel and JSON exports and the export preview. Imports ignore them.
+* Added: All Terms now has an ID column.
+* Added (Pro): Settings > Custom term meta keys. List up to 20 term meta keys, one per line (for example `voxel_icon` from the Voxel theme). Keys starting with an underscore or `taxocsie_` are ignored.
+* Added (Pro): Each key appears in Term Meta Transfer as `meta:<key>`.
+* Added (Pro): The keys are import destinations in the Data Manager column mapper ("Custom meta: <key>", matched when a column is named `<key>` or `meta:<key>`) and in Advanced Import, including "Fields to update on existing terms", presets and the dry-run preview.
+* Added (Pro): CSV, Excel and JSON export and import carry the keys. Excel and JSON import also updates these values on existing terms; other fields stay unchanged.
+* Improved: The export preview now shows the Icon, Auto Link Keywords and custom meta columns.
+* Improved: The import result tables now show the Auto Link Keywords, Field Builder and custom meta columns.
+* Changed (Pro): An empty cell in a `meta:` or custom meta column no longer erases an existing value; it is skipped.
+* Fixed: Column headings in the export preview and import result tables now line up with their values.
 
 = 2.7.1 - 09/12/2026 =
 * Changed: The Black Friday offer banner is turned off.
