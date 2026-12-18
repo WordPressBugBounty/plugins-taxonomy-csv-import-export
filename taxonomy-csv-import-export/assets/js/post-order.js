@@ -23,16 +23,9 @@
 		return;
 	}
 	var $status = $( '#taxocsie-po-status' );
-	var timer;
 
 	function say( text, isError ) {
-		clearTimeout( timer );
 		$status.text( text ).toggleClass( 'is-error', !! isError );
-		if ( text && ! isError && text === cfg.saved ) {
-			timer = setTimeout( function () {
-				$status.text( '' );
-			}, 2000 );
-		}
 	}
 
 	function request( action, data ) {

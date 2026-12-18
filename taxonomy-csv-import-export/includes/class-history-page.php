@@ -113,9 +113,20 @@ final class HistoryPage {
 		// phpcs:enable
 		$base = admin_url( 'admin.php' );
 		?>
-		<div class="wrap taxocsie-history-page">
-			<h1><?php esc_html_e( 'History', 'taxonomy-csv-import-export' ); ?></h1>
-			<p class="description"><?php esc_html_e( 'Every term edit, move, delete, merge, cleanup and import undo in one place. Edits and moves can be undone here while nothing has changed them again; a deleted term can be restored from its snapshot; merges, unused-term cleanups and imports are undone on their own pages.', 'taxonomy-csv-import-export' ); ?></p>
+		<div class="wrap taxocsie-ui">
+			<?php
+			AdminPage::header(
+				array(
+					'title'       => __( 'History', 'taxonomy-csv-import-export' ),
+					'description' => __( 'What changed, who did it, and what you can undo.', 'taxonomy-csv-import-export' ),
+					'actions'     => static function () use ( $filters ) {
+						?>
+						<a class="button" href="<?php echo esc_url( self::export_url( $filters ) ); ?>"><?php esc_html_e( 'Download CSV', 'taxonomy-csv-import-export' ); ?></a>
+						<?php
+					},
+				)
+			);
+			?>
 
 			<?php if ( 'ok' === $result ) : ?>
 				<div class="notice notice-success inline"><p><?php esc_html_e( 'The change was undone.', 'taxonomy-csv-import-export' ); ?></p></div>
@@ -123,37 +134,42 @@ final class HistoryPage {
 				<div class="notice notice-error inline"><p><?php echo esc_html( '' !== $detail ? $detail : __( 'Nothing was undone.', 'taxonomy-csv-import-export' ) ); ?></p></div>
 			<?php endif; ?>
 
-			<form method="get" action="<?php echo esc_url( $base ); ?>" class="taxocsie-history-filters">
+			<section class="taxocsie-ui-card">
+			<form method="get" action="<?php echo esc_url( $base ); ?>" class="taxocsie-ui-filters">
 				<input type="hidden" name="page" value="<?php echo esc_attr( self::PAGE ); ?>">
-				<label class="screen-reader-text" for="taxocsie-history-action"><?php esc_html_e( 'Action', 'taxonomy-csv-import-export' ); ?></label>
-				<select name="entry_action" id="taxocsie-history-action">
-					<option value=""><?php esc_html_e( 'All actions', 'taxonomy-csv-import-export' ); ?></option>
-					<?php foreach ( $labels as $key => $label ) : ?>
-						<option value="<?php echo esc_attr( $key ); ?>" <?php selected( $filters['action'], $key ); ?>><?php echo esc_html( $label ); ?></option>
-					<?php endforeach; ?>
-				</select>
-				<label class="screen-reader-text" for="taxocsie-history-taxonomy"><?php esc_html_e( 'Taxonomy', 'taxonomy-csv-import-export' ); ?></label>
-				<select name="taxonomy" id="taxocsie-history-taxonomy">
-					<option value=""><?php esc_html_e( 'All taxonomies', 'taxonomy-csv-import-export' ); ?></option>
-					<?php foreach ( $taxonomies as $slug => $label ) : ?>
-						<option value="<?php echo esc_attr( $slug ); ?>" <?php selected( $filters['taxonomy'], $slug ); ?>><?php echo esc_html( $label ); ?></option>
-					<?php endforeach; ?>
-				</select>
-				<label class="screen-reader-text" for="taxocsie-history-search"><?php esc_html_e( 'Search term name', 'taxonomy-csv-import-export' ); ?></label>
-				<input type="search" name="s" id="taxocsie-history-search" value="<?php echo esc_attr( $filters['s'] ); ?>" placeholder="<?php esc_attr_e( 'Search term name', 'taxonomy-csv-import-export' ); ?>">
+				<div class="taxocsie-ui-field">
+					<label for="taxocsie-history-action"><?php esc_html_e( 'Action', 'taxonomy-csv-import-export' ); ?></label>
+					<select name="entry_action" id="taxocsie-history-action">
+						<option value=""><?php esc_html_e( 'All actions', 'taxonomy-csv-import-export' ); ?></option>
+						<?php foreach ( $labels as $key => $label ) : ?>
+							<option value="<?php echo esc_attr( $key ); ?>" <?php selected( $filters['action'], $key ); ?>><?php echo esc_html( $label ); ?></option>
+						<?php endforeach; ?>
+					</select>
+				</div>
+				<div class="taxocsie-ui-field">
+					<label for="taxocsie-history-taxonomy"><?php esc_html_e( 'Taxonomy', 'taxonomy-csv-import-export' ); ?></label>
+					<select name="taxonomy" id="taxocsie-history-taxonomy">
+						<option value=""><?php esc_html_e( 'All taxonomies', 'taxonomy-csv-import-export' ); ?></option>
+						<?php foreach ( $taxonomies as $slug => $label ) : ?>
+							<option value="<?php echo esc_attr( $slug ); ?>" <?php selected( $filters['taxonomy'], $slug ); ?>><?php echo esc_html( $label ); ?></option>
+						<?php endforeach; ?>
+					</select>
+				</div>
+				<div class="taxocsie-ui-field">
+					<label for="taxocsie-history-search"><?php esc_html_e( 'Search term name', 'taxonomy-csv-import-export' ); ?></label>
+					<input type="search" name="s" id="taxocsie-history-search" value="<?php echo esc_attr( $filters['s'] ); ?>">
+				</div>
 				<button type="submit" class="button"><?php esc_html_e( 'Filter', 'taxonomy-csv-import-export' ); ?></button>
 				<?php if ( $filters['action'] || $filters['taxonomy'] || $filters['s'] ) : ?>
-					<a class="button-link" href="<?php echo esc_url( add_query_arg( 'page', self::PAGE, $base ) ); ?>"><?php esc_html_e( 'Clear', 'taxonomy-csv-import-export' ); ?></a>
+					<a class="button" href="<?php echo esc_url( add_query_arg( 'page', self::PAGE, $base ) ); ?>"><?php esc_html_e( 'Clear', 'taxonomy-csv-import-export' ); ?></a>
 				<?php endif; ?>
-				<a class="button" href="<?php echo esc_url( self::export_url( $filters ) ); ?>"><?php esc_html_e( 'Download CSV', 'taxonomy-csv-import-export' ); ?></a>
 			</form>
 
 			<?php if ( ! $slice ) : ?>
-				<p><?php echo esc_html( $all ? __( 'No entries match these filters.', 'taxonomy-csv-import-export' ) : __( 'Nothing has been recorded yet.', 'taxonomy-csv-import-export' ) ); ?></p>
+				<p class="taxocsie-ui-empty"><?php echo esc_html( $all ? __( 'No entries match these filters.', 'taxonomy-csv-import-export' ) : __( 'Nothing has been recorded yet.', 'taxonomy-csv-import-export' ) ); ?></p>
 			<?php else : ?>
-				<p class="description"><?php echo esc_html( sprintf( /* translators: %s: number of entries. */ _n( '%s entry. The newest 200 are kept.', '%s entries. The newest 200 are kept.', $total, 'taxonomy-csv-import-export' ), number_format_i18n( $total ) ) ); ?></p>
 				<div class="taxocsie-audit__scroll taxocsie-audit taxocsie-audit--flush">
-				<table class="widefat striped">
+				<table class="widefat">
 					<thead>
 						<tr>
 							<th scope="col"><?php esc_html_e( 'When', 'taxonomy-csv-import-export' ); ?></th>
@@ -225,7 +241,10 @@ final class HistoryPage {
 						?>
 					</div></div>
 				<?php endif; ?>
+				<p class="taxocsie-ui-hint"><?php echo esc_html( sprintf( /* translators: %s: number of entries. */ _n( '%s entry. The newest 200 are kept.', '%s entries. The newest 200 are kept.', $total, 'taxonomy-csv-import-export' ), number_format_i18n( $total ) ) ); ?></p>
 			<?php endif; ?>
+				<p class="taxocsie-ui-hint"><?php esc_html_e( 'Edits and moves can be undone here while nothing has changed them again; a deleted term can be restored from its snapshot; merges, unused-term cleanups and imports are undone on their own pages.', 'taxonomy-csv-import-export' ); ?></p>
+			</section>
 		</div>
 		<?php
 	}

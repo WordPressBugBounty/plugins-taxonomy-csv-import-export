@@ -184,13 +184,24 @@ final class TermEditReview {
 
 		$pending = self::pending( $token );
 		$term    = $pending ? self::pending_term( $pending ) : null;
+		$valid    = $pending && $term;
+		$back_url = $valid ? self::list_url( $pending ) : Menu::terms_return_url( array(), '' );
 		?>
-		<div class="taxocsie-wrap taxocsie-delete-review tw-py-6 tw-pr-5">
+		<div class="taxocsie-wrap taxocsie-ui taxocsie-delete-review">
 		<?php
-		if ( ! $pending || ! $term ) {
+		AdminPage::header(
+			array(
+				'title'       => $valid ? __( 'Review before changing this term\'s URL', 'taxonomy-csv-import-export' ) : __( 'Review before changing this term', 'taxonomy-csv-import-export' ),
+				'description' => $valid ? __( 'Nothing has been saved yet. Check what the new slug changes, then confirm at the bottom of this page.', 'taxonomy-csv-import-export' ) : '',
+				'actions'     => static function () use ( $back_url ) {
+					?>
+					<a class="button" href="<?php echo esc_url( $back_url ); ?>"><?php esc_html_e( 'Back to terms', 'taxonomy-csv-import-export' ); ?></a>
+					<?php
+				},
+			)
+		);
+		if ( ! $valid ) {
 			?>
-			<p><a href="<?php echo esc_url( Menu::terms_return_url( array(), '' ) ); ?>">&larr; <?php esc_html_e( 'Back to terms', 'taxonomy-csv-import-export' ); ?></a></p>
-			<h1><?php esc_html_e( 'Review before changing this term', 'taxonomy-csv-import-export' ); ?></h1>
 			<div class="notice notice-error inline"><p><?php esc_html_e( 'This review has expired or the term no longer exists. Nothing was changed. Open Edit on the term again to start over.', 'taxonomy-csv-import-export' ); ?></p></div>
 		</div>
 			<?php
@@ -200,15 +211,11 @@ final class TermEditReview {
 		$change   = $pending['change'];
 		$analysis = TermUrlImpact::analyze( $term, (string) $change['slug'] );
 		$taxonomy = get_taxonomy( $term->taxonomy );
-		$back_url = self::list_url( $pending );
 		?>
-			<p><a href="<?php echo esc_url( $back_url ); ?>">&larr; <?php esc_html_e( 'Back to terms', 'taxonomy-csv-import-export' ); ?></a></p>
-			<h1><?php esc_html_e( 'Review before changing this term\'s URL', 'taxonomy-csv-import-export' ); ?></h1>
-			<p class="description"><?php esc_html_e( 'Nothing has been saved yet. Check what the new slug changes, then confirm at the bottom of this page.', 'taxonomy-csv-import-export' ); ?></p>
 		<?php if ( 'changed' === $notice ) : ?>
 			<div class="notice notice-warning inline"><p><?php esc_html_e( 'The term or its child terms changed after you opened this review, so nothing was saved. Check the details below and confirm again.', 'taxonomy-csv-import-export' ); ?></p></div>
 		<?php endif; ?>
-			<section class="taxocsie-delete-review__card">
+			<section class="taxocsie-ui-card taxocsie-delete-review__card">
 				<h2>
 					<?php echo esc_html( $term->name ); ?>
 					<span class="taxocsie-all-terms__badge"><?php echo esc_html( $taxonomy ? $taxonomy->labels->singular_name : $term->taxonomy ); ?></span>
@@ -253,17 +260,15 @@ final class TermEditReview {
 		<?php endif; ?>
 				</ul>
 			</section>
-			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="taxocsie-delete-review__form">
+			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="taxocsie-ui-bar">
 				<input type="hidden" name="action" value="<?php echo esc_attr( self::ACTION ); ?>">
 				<?php wp_nonce_field( self::ACTION ); ?>
 				<input type="hidden" name="token" value="<?php echo esc_attr( $token ); ?>">
 				<input type="hidden" name="seen_slug" value="<?php echo esc_attr( $term->slug ); ?>">
 				<input type="hidden" name="seen_parent" value="<?php echo esc_attr( (string) (int) $term->parent ); ?>">
 				<input type="hidden" name="seen_children" value="<?php echo esc_attr( (string) $analysis['descendants'] ); ?>">
-				<p>
-					<button type="submit" class="button button-primary"><?php esc_html_e( 'Save changes', 'taxonomy-csv-import-export' ); ?></button>
-					<a class="button" href="<?php echo esc_url( $back_url ); ?>"><?php esc_html_e( 'Cancel', 'taxonomy-csv-import-export' ); ?></a>
-				</p>
+				<a class="button" href="<?php echo esc_url( $back_url ); ?>"><?php esc_html_e( 'Cancel', 'taxonomy-csv-import-export' ); ?></a>
+				<button type="submit" class="button button-primary"><?php esc_html_e( 'Save changes', 'taxonomy-csv-import-export' ); ?></button>
 			</form>
 		</div>
 		<?php

@@ -140,13 +140,159 @@ final class UserFormats {
 		return $path;
 	}
 
-	/** Convert JSON/Excel rows to the existing CSV user importer. */
-	public static function import( string $path, string $format ) {
-		if ( ! self::supported( $format ) ) {
-			return new \WP_Error( 'user_format', __( 'Unsupported user import format.', 'taxonomy-csv-import-export' ) ); }
-		if ( 'csv' === $format ) {
-			return Helper::import_users( $path ); }
-		$rows = 'json' === $format ? self::read_json( $path ) : self::read_xlsx( $path );
+	/**
+	 * Column mapping sent by the import form: field name by CSV column number.
+	 *
+	 * @return array<int, string>|null Null when the form sent none, so columns are read by position.
+	 */
+	public static function submitted_mapping(): ?array {
+		// phpcs:disable WordPress.Security.NonceVerification.Missing -- Both callers check the form nonce first.
+		if ( ! isset( $_POST['user_mapping'] ) || ! is_array( $_POST['user_mapping'] ) ) {
+			return null;
+		}
+		$mapping = array();
+		foreach ( wp_unslash( $_POST['user_mapping'] ) as $index => $field ) { // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Sanitized per value.
+			$mapping[ absint( $index ) ] = is_string( $field ) ? sanitize_key( $field ) : '';
+		}
+		// phpcs:enable WordPress.Security.NonceVerification.Missing
+		return $mapping;
+	}
+
+	/**
+	 * Read any supported file into rows keyed by COLUMNS.
+	 *
+	 * @param array<int, string>|null $mapping CSV only: field name by column number.
+	 * @return array<int, array<string, string>>|\WP_Error
+	 */
+	public static function read( string $path, string $format, ?array $mapping = null ) {
+		if ( 'json' === $format ) {
+			return self::read_json( $path );
+		}
+		if ( 'xlsx' === $format ) {
+			return self::read_xlsx( $path );
+		}
+		return 'csv' === $format
+			? self::read_csv( $path, $mapping )
+			: new \WP_Error( 'user_format', __( 'Unsupported user import format.', 'taxonomy-csv-import-export' ) );
+	}
+
+	private static function read_csv( string $path, ?array $mapping ) {
+		if ( null === $mapping ) {
+			$mapping = self::COLUMNS;
+		}
+		$mapping = array_filter(
+			$mapping,
+			static function ( $field ) {
+				return '' !== $field && 'ignore' !== $field;
+			}
+		);
+		if ( array_diff( $mapping, self::COLUMNS ) || count( $mapping ) !== count( array_unique( $mapping ) ) ) {
+			return new \WP_Error( 'user_mapping', __( 'Each user field can only be matched with one column.', 'taxonomy-csv-import-export' ) );
+		}
+		if ( ! in_array( 'username', $mapping, true ) || ! in_array( 'email', $mapping, true ) ) {
+			return new \WP_Error( 'user_mapping', __( 'Match one column with Username and one with Email.', 'taxonomy-csv-import-export' ) );
+		}
+
+		$csv = CsvReader::open( $path );
+		if ( false === $csv ) {
+			return new \WP_Error( 'user_csv_read', __( 'The CSV file could not be opened.', 'taxonomy-csv-import-export' ) );
+		}
+		$rows = array();
+		fgetcsv( $csv['handle'], 0, $csv['delimiter'], '"', '' );
+		while ( false !== ( $cells = fgetcsv( $csv['handle'], 0, $csv['delimiter'], '"', '' ) ) ) {
+			if ( '' === trim( implode( '', $cells ) ) ) {
+				continue;
+			}
+			$row = array_fill_keys( self::COLUMNS, '' );
+			foreach ( $mapping as $index => $field ) {
+				$row[ $field ] = Helper::csv_original_cell( $cells[ $index ] ?? '' );
+			}
+			$rows[] = $row;
+		}
+		fclose( $csv['handle'] ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose
+		return $rows;
+	}
+
+	/**
+	 * Count what Helper::import_users() would do with these rows, using the same rules.
+	 *
+	 * @return array{new: int, updated: int, skipped: int, reasons: string[]}
+	 */
+	public static function check( array $rows ): array {
+		set_time_limit( 0 ); // phpcs:ignore WordPress.PHP.TimeLimit, Squiz.PHP.DiscouragedFunctions.Discouraged -- Two account lookups per row.
+
+		$result  = array(
+			'new'     => 0,
+			'updated' => 0,
+		);
+		$skipped = array_fill_keys( array( 'missing', 'permission', 'email', 'invalid' ), 0 );
+		$logins  = array();
+		$emails  = array();
+		$planned = 0;
+		$illegal = array_map( 'strtolower', (array) apply_filters( 'illegal_user_logins', array() ) ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Core filter used by wp_insert_user().
+		foreach ( $rows as $row ) {
+			$username = sanitize_user( $row['username'] );
+			$email    = sanitize_email( $row['email'] );
+			if ( empty( $username ) || empty( $email ) ) {
+				++$skipped['missing'];
+				continue;
+			}
+			$login_key = strtolower( $username );
+			$email_key = strtolower( $email );
+			// Accounts created by earlier rows of this file have negative IDs.
+			$email_owner = $emails[ $email_key ] ?? (int) email_exists( $email );
+			$login_owner = $logins[ $login_key ] ?? (int) username_exists( $username );
+			$user_id     = $login_owner ? $login_owner : $email_owner;
+
+			if ( ! $user_id ) {
+				$trimmed = trim( sanitize_user( $username, true ) );
+				if ( '' === $trimmed || mb_strlen( $trimmed ) > 60 || mb_strlen( $email ) > 100 || in_array( strtolower( $trimmed ), $illegal, true ) ) {
+					++$skipped['invalid'];
+					continue;
+				}
+				$user_id              = --$planned;
+				$logins[ $login_key ] = $user_id;
+				$emails[ $email_key ] = $user_id;
+				++$result['new'];
+				continue;
+			}
+			if ( $user_id > 0 && ! current_user_can( 'edit_user', $user_id ) ) {
+				++$skipped['permission'];
+				continue;
+			}
+			if ( $email_owner && $email_owner !== $user_id ) {
+				++$skipped['email'];
+				continue;
+			}
+			$emails[ $email_key ] = $user_id;
+			++$result['updated'];
+		}
+
+		$labels = array(
+			/* translators: %d: number of rows. */
+			'missing'    => __( 'no username or email: %d', 'taxonomy-csv-import-export' ),
+			/* translators: %d: number of rows. */
+			'permission' => __( 'you cannot edit this user: %d', 'taxonomy-csv-import-export' ),
+			/* translators: %d: number of rows. */
+			'email'      => __( 'email belongs to another user: %d', 'taxonomy-csv-import-export' ),
+			/* translators: %d: number of rows. */
+			'invalid'    => __( 'username or email is not allowed: %d', 'taxonomy-csv-import-export' ),
+		);
+		$result['skipped'] = array_sum( $skipped );
+		$result['reasons'] = array();
+		foreach ( array_filter( $skipped ) as $reason => $count ) {
+			$result['reasons'][] = sprintf( $labels[ $reason ], $count );
+		}
+		return $result;
+	}
+
+	/**
+	 * Import a file through the CSV user importer.
+	 *
+	 * @param array<int, string>|null $mapping CSV only: field name by column number.
+	 */
+	public static function import( string $path, string $format, ?array $mapping = null ) {
+		$rows = self::read( $path, $format, $mapping );
 		if ( is_wp_error( $rows ) ) {
 			return $rows; }
 		$tmp = wp_tempnam( 'taxocsie-user-import.csv' );

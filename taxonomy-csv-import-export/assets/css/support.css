@@ -1,5 +1,5 @@
 /* =============================================
-   Support button and question dialog
+   Help button and help panel
    ============================================= */
 .taxocsie-support-launcher,
 .taxocsie-support {
@@ -168,115 +168,82 @@ body.taxocsie-admin-page #footer-upgrade {
     color: var(--support-ink);
 }
 
-/* Form --------------------------------------- */
-.taxocsie-support__form {
+/* Body: links and site details ---------------- */
+.taxocsie-support__body {
     display: grid;
-    gap: 14px;
-    padding: 18px 20px 20px;
+    gap: 10px;
+    padding: 18px 20px 4px;
 }
 
-.taxocsie-support__form[hidden],
-.taxocsie-support__done[hidden],
-.taxocsie-support__error[hidden] {
-    display: none;
-}
-
-.taxocsie-support__row {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+.taxocsie-support__link {
+    display: flex;
+    align-items: flex-start;
     gap: 12px;
+    padding: 12px 14px;
+    border: 1px solid var(--support-line);
+    border-radius: 10px;
+    color: var(--support-text);
+    text-decoration: none;
+    transition: border-color .15s ease, background-color .15s ease;
 }
 
-.taxocsie-support__field {
+.taxocsie-support__link:hover,
+.taxocsie-support__link:focus-visible {
+    border-color: #dcd7fb;
+    background: var(--support-brand-soft);
+    color: var(--support-text);
+}
+
+.taxocsie-support__link:focus-visible {
+    outline: 2px solid var(--support-brand);
+    outline-offset: 2px;
+}
+
+.taxocsie-support__link .dashicons {
+    flex: 0 0 auto;
+    width: 22px;
+    height: 22px;
+    margin-top: 1px;
+    color: var(--support-brand);
+    font-size: 22px;
+}
+
+.taxocsie-support__link strong {
+    display: block;
+    margin-bottom: 2px;
+    color: var(--support-ink);
+    font-size: 14px;
+}
+
+.taxocsie-support__details {
     display: grid;
-    /* Keep rows at their natural height when a neighbouring field is taller. */
-    align-content: start;
-    gap: 6px;
-    min-width: 0;
+    gap: 4px;
+    margin-top: 6px;
 }
 
-.taxocsie-support__field > span {
+.taxocsie-support__details label {
     color: var(--support-ink);
     font-size: 12.5px;
     font-weight: 600;
 }
 
-.taxocsie-support input[type="text"],
-.taxocsie-support input[type="email"],
-.taxocsie-support select,
-.taxocsie-support textarea {
+.taxocsie-support__hint {
+    margin: 0 0 4px;
+    color: var(--support-muted);
+    font-size: 12px;
+}
+
+.taxocsie-support__details textarea {
     width: 100%;
-    max-width: none;
-    min-height: 38px;
-    margin: 0;
-    padding: 7px 10px;
+    padding: 8px 10px;
     border: 1px solid var(--support-field);
     border-radius: 8px;
-    /* background-color only, so the select keeps WordPress's arrow image. */
-    background-color: #fff;
-    box-shadow: none;
-    color: var(--support-ink);
-    font-size: 13px;
-    line-height: 1.5;
-}
-
-.taxocsie-support select {
-    padding-right: 28px;
-}
-
-.taxocsie-support textarea {
-    min-height: 128px;
-    resize: vertical;
-}
-
-.taxocsie-support input:focus,
-.taxocsie-support select:focus,
-.taxocsie-support textarea:focus {
-    border-color: var(--support-brand);
-    outline: 0;
-    box-shadow: 0 0 0 3px rgba(91, 79, 209, .18);
-}
-
-.taxocsie-support__hint {
-    color: var(--support-muted);
-    font-size: 12px;
-}
-
-.taxocsie-support__count {
-    justify-self: end;
-    color: var(--support-muted);
-    font-size: 12px;
-}
-
-.taxocsie-support__check {
-    display: flex;
-    align-items: flex-start;
-    gap: 8px;
+    background: #f8f9fc;
     color: var(--support-text);
-}
-
-.taxocsie-support__check input[type="checkbox"] {
-    flex: 0 0 auto;
-    margin: 2px 0 0;
-}
-
-.taxocsie-support__privacy {
-    margin: 0;
-    color: var(--support-muted);
+    font-family: Consolas, Monaco, monospace;
     font-size: 12px;
-}
-
-.taxocsie-support a {
-    color: var(--support-brand);
-    font-weight: 600;
-}
-
-.taxocsie-support__error {
-    padding: 10px 12px;
-    border: 1px solid #fecaca;
-    border-radius: 8px;
-    background: #fef2f2;
-    color: #991b1b;
+    line-height: 1.6;
+    resize: none;
 }
 
 .taxocsie-support__actions {
@@ -284,7 +251,7 @@ body.taxocsie-admin-page #footer-upgrade {
     flex-wrap: wrap;
     justify-content: flex-end;
     gap: 8px;
-    padding-top: 4px;
+    padding: 14px 20px 20px;
 }
 
 .taxocsie-support__button {
@@ -320,84 +287,12 @@ body.taxocsie-admin-page #footer-upgrade {
     color: #fff;
 }
 
-.taxocsie-support__button:disabled {
-    cursor: wait;
-    opacity: .7;
-}
-
 .taxocsie-support__button:focus-visible,
 .taxocsie-support__close:focus-visible {
     outline: 2px solid var(--support-brand);
     outline-offset: 2px;
 }
 
-/* Sent --------------------------------------- */
-.taxocsie-support__done {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 8px;
-    padding: 32px 24px 28px;
-    text-align: center;
-    outline: 0;
-}
-
-.taxocsie-support__done-icon {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 48px;
-    height: 48px;
-    margin-bottom: 4px;
-    border-radius: 50%;
-    background: #ecfdf3;
-    color: #157347;
-}
-
-.taxocsie-support__done-icon .dashicons {
-    width: 28px;
-    height: 28px;
-    font-size: 28px;
-}
-
-.taxocsie-support__done p {
-    margin: 0 0 8px;
-    color: var(--support-muted);
-}
-
-/* Reminder that the answer arrives by email. */
-.taxocsie-support__inbox {
-    display: flex;
-    align-items: flex-start;
-    gap: 10px;
-    max-width: 440px;
-    margin: 4px 0 12px;
-    padding: 12px 14px;
-    border: 1px solid #dcd7fb;
-    border-radius: 10px;
-    background: var(--support-brand-soft);
-    text-align: start;
-}
-
-.taxocsie-support__inbox .dashicons {
-    flex: 0 0 auto;
-    width: 20px;
-    height: 20px;
-    margin-top: 1px;
-    color: var(--support-brand);
-    font-size: 20px;
-}
-
-.taxocsie-support .taxocsie-support__inbox p {
-    margin: 0;
-    color: var(--support-text);
-}
-
-.taxocsie-support__inbox strong {
-    display: block;
-    margin-bottom: 2px;
-    color: var(--support-ink);
-}
 
 @media (max-width: 782px) {
     .taxocsie-support-launcher {
@@ -419,12 +314,9 @@ body.taxocsie-admin-page #footer-upgrade {
         margin-inline-end: 60px;
     }
 
-    .taxocsie-support__row {
-        grid-template-columns: minmax(0, 1fr);
-    }
-
     .taxocsie-support__header,
-    .taxocsie-support__form {
+    .taxocsie-support__body,
+    .taxocsie-support__actions {
         padding-right: 16px;
         padding-left: 16px;
     }

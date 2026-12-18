@@ -4,9 +4,9 @@ Author URI: https://rlorakib.wp-taxonomy-manager.com/
 Plugin URI: https://wp-taxonomy-manager.com/
 Tags: csv import, csv export, taxonomy, custom taxonomy, bulk import
 Requires at least: 6.0
-Tested up to: 7.1
+Tested up to: 7.2
 Requires PHP: 8.0
-Stable tag: 2.7.2
+Stable tag: 2.8.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -78,7 +78,7 @@ Pro features require an eligible license or trial.
 * **Term images** - Add or replace Media Library images on term screens and in All Terms, import images from public URLs, include image URLs in CSV exports, and display images with a shortcode or the Term Image block. Works with WooCommerce product category thumbnails and Academy LMS course category images.
 * **Term icon CSV transfer** - Export the icon of each term in an `icon` column and import it back, in the standard import, Advanced Import, dry-run preview and import presets.
 * **Term ordering** - Order siblings within each parent group, browse large groups 100 terms at a time, and save in bounded batches. Optionally apply that order to frontend term queries that use WordPress's default sort; explicit query sorts are preserved. Drag a term onto a sibling or a breadcrumb to move it under another parent; the old URLs get redirects. Settings let you show the same order in admin term lists (Admin sort), limit ordering to administrators, and hide the taxonomies of chosen post types from the ordering screen. Polylang language taxonomies, WooCommerce attribute taxonomies and the Co-Authors Plus author taxonomy keep their own order.
-* **Duplicate term management** - Find normalized-name duplicates and read-only similar-spelling or initials suggestions, inspect merge impact, merge with confirmation, and restore from the audit history. Successful merges can also create a redirect from the removed term's old archive URL.
+* **Duplicate term management** - Find normalized-name duplicates and read-only similar-spelling or initials suggestions, inspect merge impact, merge with confirmation, and restore from the audit history. Scans the whole taxonomy (up to 50,000 terms) and can be narrowed with a keyword. Merge many keyword matches into one destination term in a single job, each with its own undo. Successful merges can create a redirect from the removed term's old archive URL; turn this off if another plugin manages your redirects.
 * **Scheduled remote CSV sync** - Import a bounded remote CSV on a schedule with optional Basic or Bearer authentication and a recent-run log; requires Action Scheduler.
 * **Custom term fields** - Define text, color, image, select, and URL fields and display saved values with a shortcode or the Term Field block.
 * **Post Order drag and drop** - Drag posts into place, sort a whole category in one click (A-Z, Z-A, newest, oldest, reverse), and undo the last change.
@@ -150,7 +150,10 @@ With path-based permalinks, the plugin records the old same-site archive path wh
 Open **WP Taxonomy > Unused Terms**, select a taxonomy, and review the candidates. The scan checks 500 terms per page; you can confirm deletion of up to 50 selected terms at a time. Terms with any content relationship (including drafts), child terms, default-term IDs, or custom links are excluded. **Cleanup history** can recreate deleted terms with their metadata, but restored terms receive new IDs. A term cannot be restored if its old slug has been taken by another term.
 
 = Does the duplicate finder merge similar names automatically? =
-No. Pro Duplicate Terms shows normalized-name matches plus read-only suggestions for similar spelling or shared initials, such as WordPress and WP. Open the impact preview to review relationships, child terms, and metadata, then explicitly confirm any merge. A successful merge can add a redirect for the removed term's old archive path when path-based permalinks are in use.
+No. Pro Duplicate Terms shows normalized-name matches plus read-only suggestions for similar spelling or shared initials, such as WordPress and WP. Open the impact preview to review relationships, child terms, and metadata, then explicitly confirm any merge. A successful merge can add a redirect for the removed term's old archive path when path-based permalinks are in use. Untick "Create 301 redirects" on the merge form if you manage redirects in another plugin such as Yoast SEO Premium.
+
+= Can I merge many tags into one existing tag? =
+Yes, with Pro. On Duplicate Terms, choose the taxonomy and type a keyword (for example "sibling"). A "Merge many terms into one" section lists every matching term. Tick the ones to merge, choose the destination, type MERGE and submit. Large jobs run 20 terms at a time with a progress page; keep the tab open until it finishes. Each merged term can be restored from Merge history.
 
 
 = Can I undo deleting a term? =
@@ -178,14 +181,11 @@ Yes. Install and activate the WordPress MCP Adapter plugin, switch on **MCP Abil
 Yes. Use the **Register Taxonomy** page to create, name, and attach a taxonomy to any post type directly from the admin UI.
 
 = How do I ask the team a question? =
-Click the round **Ask a question** button at the bottom right of any WP Taxonomy Manager screen, write your question, and send it. The team replies to the email shown in the form. You can also use the [contact page](https://wp-taxonomy-manager.com/contact/).
+Click the round **Help** button at the bottom right of any WP Taxonomy Manager screen. It links to the documentation and the [contact page](https://wp-taxonomy-manager.com/contact/), and shows your site details (plugin, WordPress and PHP versions, plan, language) with a **Copy details** button so you can paste them into your message. The team replies by email.
 
 == External services ==
 
 WP Taxonomy Manager connects to the services below. Nothing is sent until an administrator takes the action described.
-
-= WP Taxonomy Manager support (wp-taxonomy-manager.com) =
-When an administrator sends the **Ask a question** form, the plugin sends the name, reply email, topic, and question to `https://wp-taxonomy-manager.com/wp-json/wtmp-support/v1/message` so the team can reply by email. If **Include site details** stays checked, it also sends the site address, the WordPress, PHP, and plugin versions, the Free or Pro plan, and the site language. [Privacy policy](https://wp-taxonomy-manager.com/privacy-policy/).
 
 = WP Taxonomy Manager email updates (wp-taxonomy-manager.com and SendFox) =
 Only after an administrator clicks **Yes, subscribe me** in the updates notice, the plugin sends that administrator's email and the site address to `https://wp-taxonomy-manager.com/wp-json/wtmp-updates/v1/subscribe`, which adds the email to the WP Taxonomy Manager list in SendFox. [Privacy policy](https://wp-taxonomy-manager.com/privacy-policy/), [SendFox privacy policy](https://sendfox.com/privacy).
@@ -200,6 +200,9 @@ Only when Pro AI suggestions are turned on, up to 6,000 characters from the post
 Only when an administrator runs a command on the **MCP > AI Command** page, the command, the list of abilities for the chosen post type or taxonomy, and the data those abilities return (such as post titles, content, terms and shared custom fields) are sent to the text provider configured in the WordPress AI Client on your site. The provider's own terms and privacy policy apply.
 
 == Upgrade Notice ==
+
+= 2.8.0 =
+Pro: Duplicate Terms now scans the whole taxonomy, filters by keyword, merges many terms into one in a single job, and lets you skip redirects. Data Manager can move terms to a new parent and edit users. The admin screens have a new look.
 
 = 2.7.1 =
 Turns off the Black Friday banner and shows Pro-only import columns as disabled options.
@@ -241,6 +244,20 @@ Adds safer term maintenance and transfer tools, import presets, unused-term clea
 Adds term management and Pro workflows, refreshes translations, and strengthens CSV and permission handling.
 
 == Changelog ==
+
+= 2.8.0 - 18/12/2026 =
+* Added (Pro): Duplicate Terms scans the whole taxonomy in batches of 1,000, up to 50,000 terms. Before, it stopped at the first 1,000.
+* Added (Pro): Duplicate Terms has a Keyword field that limits the scan to terms whose name or slug contains it.
+* Added (Pro): Merge many terms into one. With a keyword, Duplicate Terms lists every match with a checkbox; pick a destination from the list or by term ID and merge them all in one job. Jobs run 20 terms per request with a progress page, and each merged term gets its own entry in Merge history so it can be restored.
+* Added (Pro): A "Create 301 redirects" checkbox on the merge forms. Untick it if another plugin (for example Yoast SEO Premium) manages your redirects. Developers can change its default with the `taxocsie_merge_redirects_default` filter.
+* Added: Data Manager can move selected terms to a new parent, with a URL preview and undo from History.
+* Added: Data Manager shows how many terms will be created, updated and skipped before an import starts.
+* Added: Data Manager can sort the open level from A to Z.
+* Added: Data Manager Users has an export preview, an Edit tab with role change and password reset, CSV column matching and an import check.
+* Changed: The admin screens have a new design with a shared page header. Term Maintenance has a tab for each tool.
+* Changed (Pro): Merge history keeps up to 1,000 undo entries instead of 50, and shows the newest 100.
+* Changed: The "Ask a question" form is replaced by a Help panel with links to the documentation and the contact page, and your site details with a Copy button. The plugin no longer sends support questions to wp-taxonomy-manager.com.
+* Fixed: A user import no longer clears saved first and last names when those columns are blank.
 
 = 2.7.2 - 14/12/2026 =
 * Added: Term ID and post count columns in the CSV, Excel and JSON exports and the export preview. Imports ignore them.

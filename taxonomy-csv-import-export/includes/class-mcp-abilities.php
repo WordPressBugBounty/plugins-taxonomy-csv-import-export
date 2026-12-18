@@ -326,7 +326,7 @@ final class McpAbilities {
 	------------------------------------------------------- */
 
 	public static function register_category(): void {
-		if ( ! function_exists( 'wp_register_ability_category' ) || wp_has_ability_category( self::CATEGORY ) ) {
+		if ( ! function_exists( 'wp_register_ability_category' ) || ! function_exists( 'wp_has_ability_category' ) || wp_has_ability_category( self::CATEGORY ) ) {
 			return;
 		}
 		wp_register_ability_category(
@@ -339,7 +339,7 @@ final class McpAbilities {
 	}
 
 	public static function register_abilities(): void {
-		if ( ! self::is_api_available() || ! wp_has_ability_category( self::CATEGORY ) ) {
+		if ( ! self::is_api_available() || ! function_exists( 'wp_has_ability_category' ) || ! wp_has_ability_category( self::CATEGORY ) ) {
 			return;
 		}
 		$settings = self::settings();
@@ -387,7 +387,7 @@ final class McpAbilities {
 	 * @param array<string, bool>  $annotations Behaviour hints.
 	 */
 	private static function add( string $name, array $args, array $annotations ): void {
-		if ( wp_has_ability( $name ) ) {
+		if ( ! function_exists( 'wp_has_ability' ) || wp_has_ability( $name ) ) {
 			return;
 		}
 		$args['category'] = self::CATEGORY;

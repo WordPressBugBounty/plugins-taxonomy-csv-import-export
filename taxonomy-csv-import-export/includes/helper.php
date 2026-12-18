@@ -192,9 +192,13 @@ class Helper {
 				}
 			}
 
-			// USER META
-			update_user_meta( $user_id, 'first_name', $first_name );
-			update_user_meta( $user_id, 'last_name', $last_name );
+			// A blank or missing name column never erases a saved name.
+			if ( '' !== $first_name ) {
+				update_user_meta( $user_id, 'first_name', $first_name );
+			}
+			if ( '' !== $last_name ) {
+				update_user_meta( $user_id, 'last_name', $last_name );
+			}
 
 			if ( ! empty( $meta ) ) {
 				foreach ( $meta as $key => $value ) {

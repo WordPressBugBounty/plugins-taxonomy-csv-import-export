@@ -37,7 +37,7 @@
         if (!hasWrite) allow.checked = false;
         chips.replaceChildren();
         const list = allow.checked ? [...(abilities.read || []), ...(abilities.write || [])] : abilities.read || [];
-        list.forEach((label) => chips.append(el('span', 'taxocsie-mcp__badge is-on', label)));
+        list.forEach((label) => chips.append(el('span', 'taxocsie-ui-pill is-ok', label)));
         const kind = option.value.split(':')[0];
         form.querySelectorAll('[data-example-kind]').forEach((button) => {
             button.hidden = button.dataset.exampleKind !== kind;
@@ -59,7 +59,7 @@
         stepsBox.replaceChildren();
         stepsBox.append(el('h3', '', i18n.steps));
         if (!steps.length) {
-            stepsBox.append(el('p', 'taxocsie-mcp__muted', i18n.noSteps));
+            stepsBox.append(el('p', 'taxocsie-ui-hint', i18n.noSteps));
             return;
         }
         const list = el('ol', 'taxocsie-mcp-command__step-list');
@@ -67,7 +67,7 @@
             const item = el('li', step.ok ? 'is-ok' : 'is-error');
             const details = el('details');
             const summary = el('summary');
-            summary.append(el('span', `taxocsie-mcp__badge ${step.ok ? 'is-on' : 'is-off'}`, step.ok ? i18n.ok : i18n.error));
+            summary.append(el('span', `taxocsie-ui-pill ${step.ok ? 'is-ok' : 'is-high'}`, step.ok ? i18n.ok : i18n.error));
             summary.append(document.createTextNode(` ${step.label} `));
             summary.append(el('code', '', step.ability));
             details.append(summary);

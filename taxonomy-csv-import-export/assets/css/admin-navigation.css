@@ -445,9 +445,13 @@ body.taxocsie-content-routing #wpfooter {
     display: none !important;
 }
 
+/* The frame also covers #wpcontent's own left padding, so a framed screen can
+   run edge to edge like a direct one. The framed page adds the full gutter. */
 .taxocsie-content-frame {
+    --taxocsie-frame-bleed: 20px;
     display: block;
-    width: 100%;
+    width: calc(100% + var(--taxocsie-frame-bleed));
+    margin-left: calc(-1 * var(--taxocsie-frame-bleed));
     min-height: 480px;
     border: 0;
     background: #f0f0f1;
@@ -489,16 +493,16 @@ body.taxocsie-embedded-admin #wpcontent {
 
 body.taxocsie-embedded-admin #wpbody-content {
     padding-bottom: 0 !important;
+    padding-left: var(--taxocsie-gutter);
 }
 
-body.taxocsie-embedded-admin.taxocsie-create-admin-page .taxocsie-create-page {
-    height: calc(100dvh - 32px);
+@media (max-width: 782px) {
+    .taxocsie-content-frame {
+        --taxocsie-frame-bleed: 10px;
+    }
 }
 
 @media (min-width: 1001px) {
-    body.taxocsie-embedded-admin.taxocsie-demo-admin-page .taxocsie-demo-page {
-        height: calc(100dvh - 32px);
-    }
 }
 
 @media (max-width: 1100px) {

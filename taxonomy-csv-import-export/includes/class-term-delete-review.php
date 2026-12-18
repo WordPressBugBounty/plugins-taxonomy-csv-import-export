@@ -132,9 +132,20 @@ final class TermDeleteReview {
 		$back_url = self::list_url( $source );
 		$skipped  = count( $ids ) - count( $terms );
 		?>
-		<div class="taxocsie-wrap taxocsie-delete-review tw-py-6 tw-pr-5">
-			<p><a href="<?php echo esc_url( $back_url ); ?>">&larr; <?php esc_html_e( 'Back to terms', 'taxonomy-csv-import-export' ); ?></a></p>
-			<h1><?php echo esc_html( _n( 'Review before deleting this term', 'Review before deleting these terms', max( 1, count( $terms ) ), 'taxonomy-csv-import-export' ) ); ?></h1>
+		<div class="taxocsie-wrap taxocsie-ui taxocsie-delete-review">
+			<?php
+			AdminPage::header(
+				array(
+					'title'       => _n( 'Review before deleting this term', 'Review before deleting these terms', max( 1, count( $terms ) ), 'taxonomy-csv-import-export' ),
+					'description' => $terms ? __( 'Nothing has been deleted yet. Check what each deletion changes, then confirm at the bottom of this page.', 'taxonomy-csv-import-export' ) : '',
+					'actions'     => static function () use ( $back_url ) {
+						?>
+						<a class="button" href="<?php echo esc_url( $back_url ); ?>"><?php esc_html_e( 'Back to terms', 'taxonomy-csv-import-export' ); ?></a>
+						<?php
+					},
+				)
+			);
+			?>
 		<?php
 		if ( ! $terms ) {
 			?>
@@ -144,7 +155,6 @@ final class TermDeleteReview {
 			return;
 		}
 		?>
-			<p class="description"><?php esc_html_e( 'Nothing has been deleted yet. Check what each deletion changes, then confirm at the bottom of this page.', 'taxonomy-csv-import-export' ); ?></p>
 		<?php if ( 'changed' === $notice ) : ?>
 			<div class="notice notice-warning inline"><p><?php esc_html_e( 'Content or child terms changed after you opened this review, so nothing was deleted. Check the numbers below and confirm again.', 'taxonomy-csv-import-export' ); ?></p></div>
 		<?php elseif ( 'confirm' === $notice ) : ?>
@@ -176,11 +186,11 @@ final class TermDeleteReview {
 		}
 
 		$needs_typing = $total_content > 0 || $total_children > 0;
-		if ( count( $deletable ) > 1 ) :
-			?>
-			<p class="taxocsie-delete-review__total"><strong><?php echo esc_html( sprintf( /* translators: 1: number of terms, 2: content assignments removed, 3: child terms moved. */ __( 'In total: %1$s terms deleted, %2$s content assignments removed, %3$s child terms moved up.', 'taxonomy-csv-import-export' ), number_format_i18n( count( $deletable ) ), number_format_i18n( $total_content ), number_format_i18n( $total_children ) ) ); ?></strong></p>
+		?>
+			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="taxocsie-ui-bar">
+		<?php if ( count( $deletable ) > 1 ) : ?>
+				<span class="taxocsie-ui-bar__note"><?php echo esc_html( sprintf( /* translators: 1: number of terms, 2: content assignments removed, 3: child terms moved. */ __( 'In total: %1$s terms deleted, %2$s content assignments removed, %3$s child terms moved up.', 'taxonomy-csv-import-export' ), number_format_i18n( count( $deletable ) ), number_format_i18n( $total_content ), number_format_i18n( $total_children ) ) ); ?></span>
 		<?php endif; ?>
-			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="taxocsie-delete-review__form">
 				<input type="hidden" name="action" value="<?php echo esc_attr( self::ACTION ); ?>">
 				<?php wp_nonce_field( self::ACTION ); ?>
 				<?php foreach ( $deletable as $term_id => $impact ) : ?>
@@ -193,15 +203,13 @@ final class TermDeleteReview {
 					<?php endif; ?>
 				<?php endforeach; ?>
 				<?php if ( $needs_typing ) : ?>
-					<p>
+					<div class="taxocsie-ui-field taxocsie-ui-confirm">
 						<label for="taxocsie-delete-confirmation"><?php echo esc_html( sprintf( /* translators: %s: the word to type. */ __( 'Type %s to confirm:', 'taxonomy-csv-import-export' ), self::CONFIRM_TO ) ); ?></label>
 						<input id="taxocsie-delete-confirmation" name="confirmation" type="text" required pattern="<?php echo esc_attr( self::CONFIRM_TO ); ?>" autocomplete="off">
-					</p>
+					</div>
 				<?php endif; ?>
-				<p>
-					<button type="submit" class="button button-primary taxocsie-delete-review__confirm"><?php echo esc_html( sprintf( /* translators: %s: number of terms. */ _n( 'Delete %s term', 'Delete %s terms', count( $deletable ), 'taxonomy-csv-import-export' ), number_format_i18n( count( $deletable ) ) ) ); ?></button>
-					<a class="button" href="<?php echo esc_url( $back_url ); ?>"><?php esc_html_e( 'Cancel', 'taxonomy-csv-import-export' ); ?></a>
-				</p>
+				<a class="button" href="<?php echo esc_url( $back_url ); ?>"><?php esc_html_e( 'Cancel', 'taxonomy-csv-import-export' ); ?></a>
+				<button type="submit" class="button button-primary taxocsie-delete-review__confirm"><?php echo esc_html( sprintf( /* translators: %s: number of terms. */ _n( 'Delete %s term', 'Delete %s terms', count( $deletable ), 'taxonomy-csv-import-export' ), number_format_i18n( count( $deletable ) ) ) ); ?></button>
 			</form>
 		</div>
 		<?php
@@ -218,7 +226,7 @@ final class TermDeleteReview {
 		$singular = $taxonomy ? $taxonomy->labels->singular_name : $term->taxonomy;
 		$total    = (int) $impact['relationships'];
 		?>
-		<section class="taxocsie-delete-review__card">
+		<section class="taxocsie-ui-card taxocsie-delete-review__card">
 			<h2>
 				<?php echo esc_html( $term->name ); ?>
 				<span class="taxocsie-all-terms__badge"><?php echo esc_html( $singular ); ?></span>

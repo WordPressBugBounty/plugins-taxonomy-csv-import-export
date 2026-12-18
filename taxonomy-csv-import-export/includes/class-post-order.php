@@ -193,7 +193,6 @@ final class PostOrder {
 		}
 		$css = TAXOCSIE_ASSETS_DIR_PATH . '/css/post-order.css';
 		$js  = TAXOCSIE_ASSETS_DIR_PATH . '/js/post-order.js';
-		wp_enqueue_style( 'taxocsie-tool-pages', TAXOCSIE_ASSETS_URI . '/css/tool-pages.css', array(), (string) filemtime( TAXOCSIE_ASSETS_DIR_PATH . '/css/tool-pages.css' ) );
 		wp_enqueue_style( 'taxocsie-post-order', TAXOCSIE_ASSETS_URI . '/css/post-order.css', array(), (string) filemtime( $css ) );
 		wp_enqueue_script( 'taxocsie-post-order', TAXOCSIE_ASSETS_URI . '/js/post-order.js', array( 'jquery' ), (string) filemtime( $js ), true );
 		wp_localize_script(
@@ -203,7 +202,7 @@ final class PostOrder {
 				'ajaxUrl' => admin_url( 'admin-ajax.php' ),
 				'nonce'   => wp_create_nonce( self::NONCE ),
 				'saving'  => __( 'Saving…', 'taxonomy-csv-import-export' ),
-				'saved'   => __( 'Saved', 'taxonomy-csv-import-export' ),
+				'saved'   => __( 'All changes saved', 'taxonomy-csv-import-export' ),
 				'error'   => __( 'Could not save. Please try again.', 'taxonomy-csv-import-export' ),
 				'confirm' => __( 'Move this post to the Trash?', 'taxonomy-csv-import-export' ),
 				'empty'   => __( 'No posts left in this category.', 'taxonomy-csv-import-export' ),
@@ -254,17 +253,15 @@ final class PostOrder {
 			);
 		}
 		?>
-		<div class="taxocsie-wrap taxocsie-tool taxocsie-po">
-			<h1><?php esc_html_e( 'Post Order', 'taxonomy-csv-import-export' ); ?></h1>
-			<p>
-				<?php
-				echo esc_html(
-					$can_drag
-						? __( 'Choose a category to see every post in it. Drag rows to change their order, rename a title in place, or move a post to the Trash. Changes save automatically.', 'taxonomy-csv-import-export' )
-						: __( 'Choose a category to see every post in it. Type a number in the Order column to move a post, rename a title in place, or move a post to the Trash. Changes save automatically.', 'taxonomy-csv-import-export' )
-				);
-				?>
-			</p>
+		<div class="taxocsie-wrap taxocsie-ui taxocsie-po">
+			<?php
+			AdminPage::header(
+				array(
+					'title'       => __( 'Post Order', 'taxonomy-csv-import-export' ),
+					'description' => __( 'Set the order of posts inside a category.', 'taxonomy-csv-import-export' ),
+				)
+			);
+			?>
 
 			<?php if ( ! $can_drag ) : ?>
 				<div class="notice notice-info inline">
@@ -276,27 +273,27 @@ final class PostOrder {
 				</div>
 			<?php endif; ?>
 
-			<form method="get" class="taxocsie-po__filters" id="taxocsie-po-filters">
+			<form method="get" class="taxocsie-ui-card taxocsie-ui-filters" id="taxocsie-po-filters">
 				<input type="hidden" name="page" value="<?php echo esc_attr( self::PAGE ); ?>">
-				<label>
-					<span><?php esc_html_e( 'Post type', 'taxonomy-csv-import-export' ); ?></span>
-					<select name="ptype" data-autosubmit data-reset="taxonomy,term">
+				<div class="taxocsie-ui-field">
+					<label for="taxocsie-po-ptype"><?php esc_html_e( 'Post type', 'taxonomy-csv-import-export' ); ?></label>
+					<select id="taxocsie-po-ptype" name="ptype" data-autosubmit data-reset="taxonomy,term">
 						<?php foreach ( $types as $type ) : ?>
 							<option value="<?php echo esc_attr( $type->name ); ?>" <?php selected( $post_type, $type->name ); ?>><?php echo esc_html( $type->labels->name ); ?></option>
 						<?php endforeach; ?>
 					</select>
-				</label>
+				</div>
 				<?php if ( $taxes ) : ?>
-					<label>
-						<span><?php esc_html_e( 'Taxonomy', 'taxonomy-csv-import-export' ); ?></span>
-						<select name="taxonomy" data-autosubmit data-reset="term">
+					<div class="taxocsie-ui-field">
+						<label for="taxocsie-po-taxonomy"><?php esc_html_e( 'Taxonomy', 'taxonomy-csv-import-export' ); ?></label>
+						<select id="taxocsie-po-taxonomy" name="taxonomy" data-autosubmit data-reset="term">
 							<?php foreach ( $taxes as $tax ) : ?>
 								<option value="<?php echo esc_attr( $tax->name ); ?>" <?php selected( $taxonomy, $tax->name ); ?>><?php echo esc_html( $tax->labels->name ); ?></option>
 							<?php endforeach; ?>
 						</select>
-					</label>
-					<label>
-						<span><?php esc_html_e( 'Category', 'taxonomy-csv-import-export' ); ?></span>
+					</div>
+					<div class="taxocsie-ui-field">
+						<label for="taxocsie-po-term"><?php esc_html_e( 'Category', 'taxonomy-csv-import-export' ); ?></label>
 						<?php
 						wp_dropdown_categories(
 							array(
@@ -312,63 +309,80 @@ final class PostOrder {
 							)
 						);
 						?>
-					</label>
+					</div>
 				<?php endif; ?>
-				<noscript><button class="button" type="submit"><?php esc_html_e( 'Show', 'taxonomy-csv-import-export' ); ?></button></noscript>
+				<button class="button button-primary" type="submit"><?php esc_html_e( 'Show', 'taxonomy-csv-import-export' ); ?></button>
 			</form>
 
 			<?php if ( ! $term_id ) : ?>
-				<p class="taxocsie-po__hint"><?php esc_html_e( 'Select a category to start ordering.', 'taxonomy-csv-import-export' ); ?></p>
+				<section class="taxocsie-ui-card"><p class="taxocsie-ui-empty"><?php esc_html_e( 'Select a category to start ordering.', 'taxonomy-csv-import-export' ); ?></p></section>
 			<?php else : ?>
-				<?php if ( $can_drag ) : ?>
-					<div class="taxocsie-po__toolbar" role="group" aria-label="<?php esc_attr_e( 'Quick sort', 'taxonomy-csv-import-export' ); ?>">
-						<span><?php esc_html_e( 'Quick sort:', 'taxonomy-csv-import-export' ); ?></span>
-						<button type="button" class="button" data-sort="az"><?php esc_html_e( 'A–Z', 'taxonomy-csv-import-export' ); ?></button>
-						<button type="button" class="button" data-sort="za"><?php esc_html_e( 'Z–A', 'taxonomy-csv-import-export' ); ?></button>
-						<button type="button" class="button" data-sort="new"><?php esc_html_e( 'Newest first', 'taxonomy-csv-import-export' ); ?></button>
-						<button type="button" class="button" data-sort="old"><?php esc_html_e( 'Oldest first', 'taxonomy-csv-import-export' ); ?></button>
-						<button type="button" class="button" data-sort="reverse"><?php esc_html_e( 'Reverse', 'taxonomy-csv-import-export' ); ?></button>
-						<button type="button" class="button" data-undo disabled><?php esc_html_e( 'Undo last change', 'taxonomy-csv-import-export' ); ?></button>
+				<section class="taxocsie-ui-card">
+					<?php if ( $can_drag ) : ?>
+						<div class="taxocsie-po__toolbar" role="group" aria-label="<?php esc_attr_e( 'Quick sort', 'taxonomy-csv-import-export' ); ?>">
+							<strong><?php esc_html_e( 'Quick sort:', 'taxonomy-csv-import-export' ); ?></strong>
+							<button type="button" class="button" data-sort="az"><?php esc_html_e( 'A–Z', 'taxonomy-csv-import-export' ); ?></button>
+							<button type="button" class="button" data-sort="za"><?php esc_html_e( 'Z–A', 'taxonomy-csv-import-export' ); ?></button>
+							<button type="button" class="button" data-sort="new"><?php esc_html_e( 'Newest first', 'taxonomy-csv-import-export' ); ?></button>
+							<button type="button" class="button" data-sort="old"><?php esc_html_e( 'Oldest first', 'taxonomy-csv-import-export' ); ?></button>
+							<button type="button" class="button" data-sort="reverse"><?php esc_html_e( 'Reverse', 'taxonomy-csv-import-export' ); ?></button>
+						</div>
+					<?php endif; ?>
+					<p class="taxocsie-ui-hint">
+						<?php
+						echo esc_html(
+							$can_drag
+								? __( 'Drag a row or type a number to move a post. You can also rename a title in place.', 'taxonomy-csv-import-export' )
+								: __( 'Type a number in the Order column to move a post. You can also rename a title in place.', 'taxonomy-csv-import-export' )
+						);
+						?>
+					</p>
+					<div class="taxocsie-ui-scroll">
+						<table class="widefat taxocsie-po__table">
+							<thead>
+								<tr>
+									<?php if ( $can_drag ) : ?>
+										<th class="taxocsie-po__col-handle"><?php esc_html_e( 'Drag', 'taxonomy-csv-import-export' ); ?></th>
+									<?php endif; ?>
+									<th class="taxocsie-po__col-num"><?php esc_html_e( 'Order', 'taxonomy-csv-import-export' ); ?></th>
+									<th><?php esc_html_e( 'Title', 'taxonomy-csv-import-export' ); ?></th>
+									<th class="taxocsie-po__col-status"><?php esc_html_e( 'Status', 'taxonomy-csv-import-export' ); ?></th>
+									<th class="taxocsie-po__col-actions"><?php esc_html_e( 'Actions', 'taxonomy-csv-import-export' ); ?></th>
+								</tr>
+							</thead>
+							<tbody id="taxocsie-po-rows">
+								<?php foreach ( $posts as $i => $post ) : ?>
+									<tr data-id="<?php echo esc_attr( $post->ID ); ?>" data-date="<?php echo esc_attr( (string) get_post_time( 'U', true, $post ) ); ?>">
+										<?php if ( $can_drag ) : ?>
+											<td class="taxocsie-po__col-handle"><span class="taxocsie-po-handle dashicons dashicons-menu" title="<?php esc_attr_e( 'Drag to reorder', 'taxonomy-csv-import-export' ); ?>"></span></td>
+										<?php endif; ?>
+										<td class="taxocsie-po__col-num"><input type="number" min="1" class="taxocsie-po-num" value="<?php echo esc_attr( (string) ( $i + 1 ) ); ?>" aria-label="<?php esc_attr_e( 'Order number', 'taxonomy-csv-import-export' ); ?>"></td>
+										<td><input type="text" class="taxocsie-po-title" value="<?php echo esc_attr( $post->post_title ); ?>" aria-label="<?php esc_attr_e( 'Post title', 'taxonomy-csv-import-export' ); ?>"></td>
+										<td class="taxocsie-po__col-status"><?php AdminPage::pill( (string) ( get_post_status_object( $post->post_status )->label ?? $post->post_status ), 'publish' === $post->post_status ? 'ok' : 'low' ); ?></td>
+										<td class="taxocsie-po__col-actions">
+											<?php if ( current_user_can( 'edit_post', $post->ID ) ) : ?>
+												<a class="button" href="<?php echo esc_url( get_edit_post_link( $post->ID ) ); ?>"><?php esc_html_e( 'Edit', 'taxonomy-csv-import-export' ); ?></a>
+											<?php endif; ?>
+											<?php if ( current_user_can( 'delete_post', $post->ID ) ) : ?>
+												<button type="button" class="button taxocsie-po-trash"><?php esc_html_e( 'Trash', 'taxonomy-csv-import-export' ); ?></button>
+											<?php endif; ?>
+										</td>
+									</tr>
+								<?php endforeach; ?>
+							</tbody>
+						</table>
 					</div>
-				<?php endif; ?>
-				<div class="taxocsie-po__status" id="taxocsie-po-status" role="status" aria-live="polite"></div>
-				<table class="widefat striped taxocsie-po__table">
-					<thead>
-						<tr>
-							<?php if ( $can_drag ) : ?>
-								<th class="taxocsie-po__col-handle"><span class="screen-reader-text"><?php esc_html_e( 'Drag', 'taxonomy-csv-import-export' ); ?></span></th>
-							<?php endif; ?>
-							<th class="taxocsie-po__col-num"><?php esc_html_e( 'Order', 'taxonomy-csv-import-export' ); ?></th>
-							<th><?php esc_html_e( 'Title', 'taxonomy-csv-import-export' ); ?></th>
-							<th><?php esc_html_e( 'Status', 'taxonomy-csv-import-export' ); ?></th>
-							<th class="taxocsie-po__col-actions"><?php esc_html_e( 'Actions', 'taxonomy-csv-import-export' ); ?></th>
-						</tr>
-					</thead>
-					<tbody id="taxocsie-po-rows">
-						<?php foreach ( $posts as $i => $post ) : ?>
-							<tr data-id="<?php echo esc_attr( $post->ID ); ?>" data-date="<?php echo esc_attr( (string) get_post_time( 'U', true, $post ) ); ?>">
-								<?php if ( $can_drag ) : ?>
-									<td class="taxocsie-po__col-handle"><span class="taxocsie-po-handle dashicons dashicons-menu" title="<?php esc_attr_e( 'Drag to reorder', 'taxonomy-csv-import-export' ); ?>"></span></td>
-								<?php endif; ?>
-								<td class="taxocsie-po__col-num"><input type="number" min="1" class="taxocsie-po-num small-text" value="<?php echo esc_attr( (string) ( $i + 1 ) ); ?>" aria-label="<?php esc_attr_e( 'Order number', 'taxonomy-csv-import-export' ); ?>"></td>
-								<td><input type="text" class="taxocsie-po-title regular-text" value="<?php echo esc_attr( $post->post_title ); ?>" aria-label="<?php esc_attr_e( 'Post title', 'taxonomy-csv-import-export' ); ?>"></td>
-								<td><?php echo esc_html( get_post_status_object( $post->post_status )->label ?? $post->post_status ); ?></td>
-								<td class="taxocsie-po__col-actions">
-									<?php if ( current_user_can( 'edit_post', $post->ID ) ) : ?>
-										<a class="button button-small" href="<?php echo esc_url( get_edit_post_link( $post->ID ) ); ?>"><?php esc_html_e( 'Edit', 'taxonomy-csv-import-export' ); ?></a>
-									<?php endif; ?>
-									<?php if ( current_user_can( 'delete_post', $post->ID ) ) : ?>
-										<button type="button" class="button button-small button-link-delete taxocsie-po-trash"><?php esc_html_e( 'Trash', 'taxonomy-csv-import-export' ); ?></button>
-									<?php endif; ?>
-								</td>
-							</tr>
-						<?php endforeach; ?>
-					</tbody>
-				</table>
-				<p class="taxocsie-po__empty" id="taxocsie-po-empty" <?php echo $posts ? 'hidden' : ''; ?>><?php esc_html_e( 'No posts in this category yet.', 'taxonomy-csv-import-export' ); ?></p>
-				<?php if ( count( $posts ) >= self::LIMIT ) : ?>
-					<p class="description"><?php echo esc_html( sprintf( /* translators: %d: post limit. */ __( 'Showing the first %d posts.', 'taxonomy-csv-import-export' ), self::LIMIT ) ); ?></p>
-				<?php endif; ?>
+					<p class="taxocsie-ui-empty" id="taxocsie-po-empty" <?php echo $posts ? 'hidden' : ''; ?>><?php esc_html_e( 'No posts in this category yet.', 'taxonomy-csv-import-export' ); ?></p>
+					<?php if ( count( $posts ) >= self::LIMIT ) : ?>
+						<p class="taxocsie-ui-hint"><?php echo esc_html( sprintf( /* translators: %d: post limit. */ __( 'Showing the first %d posts.', 'taxonomy-csv-import-export' ), self::LIMIT ) ); ?></p>
+					<?php endif; ?>
+				</section>
+				<div class="taxocsie-ui-bar">
+					<span class="taxocsie-ui-bar__note taxocsie-po__status" id="taxocsie-po-status" role="status" aria-live="polite"><?php esc_html_e( 'Changes save automatically.', 'taxonomy-csv-import-export' ); ?></span>
+					<?php if ( $can_drag ) : ?>
+						<button type="button" class="button" data-undo disabled><?php esc_html_e( 'Undo last change', 'taxonomy-csv-import-export' ); ?></button>
+					<?php endif; ?>
+				</div>
 			<?php endif; ?>
 		</div>
 		<?php

@@ -17,12 +17,15 @@ spl_autoload_register(
 	static function ( $class_name ) {
 		$class_map = array(
 			'TaxoCSIE\\Admin'                              => __DIR__ . '/admin.php',
+			'TaxoCSIE\\AdminPage'                          => __DIR__ . '/class-admin-page.php',
 			'TaxoCSIE\\AddonSettings'                      => __DIR__ . '/class-addon-settings.php',
 			'TaxoCSIE\\Assets'                             => __DIR__ . '/assets.php',
 			'TaxoCSIE\\Dashboard'                          => __DIR__ . '/dashboard.php',
 			'TaxoCSIE\\Freemius'                           => __DIR__ . '/freemius.php',
 			'TaxoCSIE\\Helper'                             => __DIR__ . '/helper.php',
 			'TaxoCSIE\\CsvReader'                          => __DIR__ . '/class-csv-reader.php',
+			'TaxoCSIE\\ImportPlan'                         => __DIR__ . '/class-import-plan.php',
+			'TaxoCSIE\\ManagerUsers'                       => __DIR__ . '/class-manager-users.php',
 			'TaxoCSIE\\ImportHistory'                      => __DIR__ . '/class-import-history.php',
 			'TaxoCSIE\\SupportRequest'                     => __DIR__ . '/class-support-request.php',
 			'TaxoCSIE\\UserFormats'                        => __DIR__ . '/class-user-formats.php',
@@ -30,7 +33,6 @@ spl_autoload_register(
 			'TaxoCSIE\\ReviewPrompt'                       => __DIR__ . '/review-prompt.php',
 			'TaxoCSIE\\PromoBanner'                        => __DIR__ . '/promo-banner.php',
 			'TaxoCSIE\\OnboardingChecklist'                => __DIR__ . '/onboarding-checklist.php',
-			'TaxoCSIE\\DataManagerOverview'                => __DIR__ . '/data-manager-overview.php',
 			'TaxoCSIE\\Settings'                           => __DIR__ . '/settings.php',
 			'TaxoCSIE\\FreemiusOptin'                      => __DIR__ . '/freemius-optin.php',
 			'TaxoCSIE\\UpdatesOptin'                       => __DIR__ . '/updates-optin.php',

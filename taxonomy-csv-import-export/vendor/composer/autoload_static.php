@@ -4,17 +4,14 @@
 
 namespace Composer\Autoload;
 
-class ComposerStaticInitdc8ed197e434e95b9be2504e7fa76564
+class ComposerStaticInitc60bbaced563e382ab83defd8c616167
 {
-    public static $files = array (
-        '8d50dc88e56bace65e1e72f6017983ed' => __DIR__ . '/..' . '/freemius/wordpress-sdk/start.php',
-    );
-
     public static $classMap = array (
         'Composer\\InstalledVersions' => __DIR__ . '/..' . '/composer/InstalledVersions.php',
         'TaxoCSIE\\AcademyCategoryIcons' => __DIR__ . '/../..' . '/includes/class-academy-category-icons.php',
         'TaxoCSIE\\AddonSettings' => __DIR__ . '/../..' . '/includes/class-addon-settings.php',
         'TaxoCSIE\\Admin' => __DIR__ . '/../..' . '/includes/admin.php',
+        'TaxoCSIE\\AdminPage' => __DIR__ . '/../..' . '/includes/class-admin-page.php',
         'TaxoCSIE\\Assets' => __DIR__ . '/../..' . '/includes/assets.php',
         'TaxoCSIE\\AuditScanner' => __DIR__ . '/../..' . '/includes/class-audit-scanner.php',
         'TaxoCSIE\\AutoLinks' => __DIR__ . '/../..' . '/includes/class-auto-links.php',
@@ -22,7 +19,6 @@ class ComposerStaticInitdc8ed197e434e95b9be2504e7fa76564
         'TaxoCSIE\\AutoLinksView' => __DIR__ . '/../..' . '/includes/class-auto-links-view.php',
         'TaxoCSIE\\CsvReader' => __DIR__ . '/../..' . '/includes/class-csv-reader.php',
         'TaxoCSIE\\Dashboard' => __DIR__ . '/../..' . '/includes/dashboard.php',
-        'TaxoCSIE\\DataManagerOverview' => __DIR__ . '/../..' . '/includes/data-manager-overview.php',
         'TaxoCSIE\\Freemius' => __DIR__ . '/../..' . '/includes/freemius.php',
         'TaxoCSIE\\FreemiusOptin' => __DIR__ . '/../..' . '/includes/freemius-optin.php',
         'TaxoCSIE\\GlobalSearch' => __DIR__ . '/../..' . '/includes/class-global-search.php',
@@ -30,6 +26,8 @@ class ComposerStaticInitdc8ed197e434e95b9be2504e7fa76564
         'TaxoCSIE\\HistoryPage' => __DIR__ . '/../..' . '/includes/class-history-page.php',
         'TaxoCSIE\\HistoryUndo' => __DIR__ . '/../..' . '/includes/class-history-undo.php',
         'TaxoCSIE\\ImportHistory' => __DIR__ . '/../..' . '/includes/class-import-history.php',
+        'TaxoCSIE\\ImportPlan' => __DIR__ . '/../..' . '/includes/class-import-plan.php',
+        'TaxoCSIE\\ManagerUsers' => __DIR__ . '/../..' . '/includes/class-manager-users.php',
         'TaxoCSIE\\McpAbilities' => __DIR__ . '/../..' . '/includes/class-mcp-abilities.php',
         'TaxoCSIE\\McpAbilitiesView' => __DIR__ . '/../..' . '/includes/class-mcp-abilities-view.php',
         'TaxoCSIE\\McpCommand' => __DIR__ . '/../..' . '/includes/class-mcp-command.php',
@@ -67,7 +65,7 @@ class ComposerStaticInitdc8ed197e434e95b9be2504e7fa76564
     public static function getInitializer(ClassLoader $loader)
     {
         return \Closure::bind(function () use ($loader) {
-            $loader->classMap = ComposerStaticInitdc8ed197e434e95b9be2504e7fa76564::$classMap;
+            $loader->classMap = ComposerStaticInitc60bbaced563e382ab83defd8c616167::$classMap;
 
         }, null, ClassLoader::class);
     }

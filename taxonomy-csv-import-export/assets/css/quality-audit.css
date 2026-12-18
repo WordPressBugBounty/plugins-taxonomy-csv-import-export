@@ -17,7 +17,6 @@
 	--qa-good: #067647;
 	--qa-good-bg: #ecfdf3;
 
-	margin-right: 20px;
 	color: var(--qa-text);
 }
 
@@ -25,15 +24,6 @@
 	display: none !important;
 }
 
-/* ---- Header and tabs ---- */
-.taxocsie-qa__head h1 {
-	margin: 18px 0 4px;
-	color: var(--qa-ink);
-	font-size: 24px;
-	font-weight: 700;
-}
-
-.taxocsie-qa__lead,
 .taxocsie-qa__intro {
 	max-width: 760px;
 	margin: 0 0 16px;
@@ -42,53 +32,9 @@
 	line-height: 1.55;
 }
 
-.taxocsie-qa__tabs {
-	display: flex;
-	gap: 4px;
-	margin: 0 0 20px;
-	border-bottom: 1px solid var(--qa-line);
-	overflow-x: auto;
-}
-
-.taxocsie-qa__tab {
-	display: inline-flex;
-	align-items: center;
-	gap: 6px;
-	margin-bottom: -1px;
-	padding: 10px 16px;
-	border-bottom: 2px solid transparent;
-	color: var(--qa-muted);
-	font-size: 14px;
-	font-weight: 600;
-	text-decoration: none;
-	white-space: nowrap;
-}
-
-.taxocsie-qa__tab:hover {
-	color: var(--qa-brand);
-}
-
-.taxocsie-qa__tab:focus-visible,
 .taxocsie-qa__tile:focus-visible {
 	outline: 2px solid #a69bed;
 	outline-offset: 2px;
-}
-
-.taxocsie-qa__tab.is-active {
-	border-bottom-color: var(--qa-brand);
-	color: var(--qa-brand);
-}
-
-.taxocsie-qa__pro {
-	display: inline-block;
-	padding: 1px 7px;
-	border-radius: 999px;
-	background: var(--qa-brand-soft);
-	color: var(--qa-brand);
-	font-size: 10px;
-	font-weight: 700;
-	letter-spacing: .05em;
-	text-transform: uppercase;
 }
 
 /* ---- Scan bar ---- */
@@ -112,38 +58,6 @@
 	margin: 0;
 	color: var(--qa-muted);
 	font-size: 13px;
-}
-
-.taxocsie-qa__scaninfo .dashicons {
-	width: 16px;
-	height: 16px;
-	font-size: 16px;
-}
-
-.taxocsie-qa__scanactions .button {
-	display: inline-flex;
-	align-items: center;
-	gap: 6px;
-	min-height: 36px;
-	padding: 0 14px;
-	line-height: 1;
-}
-
-.taxocsie-qa__scanactions .button .dashicons {
-	flex: 0 0 auto;
-	width: 16px;
-	height: 16px;
-	margin: 0;
-	font-size: 16px;
-	line-height: 16px;
-	vertical-align: middle;
-}
-
-.taxocsie-qa__scanactions .button .dashicons::before {
-	display: block;
-	width: 16px;
-	height: 16px;
-	line-height: 16px;
 }
 
 /* ---- Fields (shared by the filter bar and the rules form) ---- */
@@ -472,21 +386,6 @@ button.taxocsie-qa__tile:hover {
 	background: #fff;
 }
 
-/* A full grid on wide screens: a line between every column. Phones show cards instead. */
-@media (min-width: 783px) {
-	body.wp-admin .taxocsie-qa table.taxocsie-qa-table :is(th, td) {
-		border-right: 1px solid #dfe4ef !important;
-	}
-
-	body.wp-admin .taxocsie-qa table.taxocsie-qa-table :is(th, td):last-child {
-		border-right: 0 !important;
-	}
-
-	body.wp-admin .taxocsie-qa table.taxocsie-qa-table tbody tr:last-child td {
-		border-bottom: 0 !important;
-	}
-}
-
 .taxocsie-qa__ignore {
 	display: inline-block;
 	margin: 0;
@@ -596,19 +495,8 @@ button.taxocsie-qa__tile:hover {
 	margin: 4px 0 0;
 }
 
-.taxocsie-qa__savebar {
-	display: flex;
-	align-items: center;
-	gap: 16px;
-	margin: 0;
-}
-
 /* ---- Phones ---- */
 @media (max-width: 782px) {
-	.taxocsie-qa {
-		margin-right: 10px;
-	}
-
 	.taxocsie-qa__tiles,
 	.taxocsie-qa__tiles--static {
 		grid-template-columns: repeat(2, minmax(0, 1fr));

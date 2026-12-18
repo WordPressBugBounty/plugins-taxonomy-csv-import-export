@@ -99,14 +99,15 @@ final class HistoryUndo {
 			$ops = array();
 			foreach ( (array) ( $entry['terms'] ?? array() ) as $term ) {
 				$restore = is_array( $term ) ? self::valid_restore( $term['restore'] ?? null ) : array();
-				if ( ! $restore ) {
+				$parent  = is_array( $term ) && isset( $term['from'], $term['to'] ) ? array( (int) $term['from'], (int) $term['to'] ) : null;
+				if ( ! $restore && ! $parent ) {
 					return new \WP_Error( 'no_restore', __( 'Too long to restore exactly, or recorded without exact values.', 'taxonomy-csv-import-export' ) );
 				}
 				$ops[] = array(
 					'term_id'  => (int) $term['id'],
 					'taxonomy' => $taxonomy,
 					'fields'   => $restore,
-					'parent'   => null,
+					'parent'   => $parent,
 				);
 			}
 			return $ops ? $ops : new \WP_Error( 'no_restore', __( 'Nothing to undo.', 'taxonomy-csv-import-export' ) );

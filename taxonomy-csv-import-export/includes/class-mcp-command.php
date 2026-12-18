@@ -309,7 +309,7 @@ final class McpCommand {
 	/** One ability call as shown on the page. */
 	private static function step( FunctionCall $call, FunctionResponse $response ): array {
 		$name    = \WP_AI_Client_Ability_Function_Resolver::function_name_to_ability_name( (string) $call->getName() );
-		$ability = wp_get_ability( $name );
+		$ability = function_exists( 'wp_get_ability' ) ? wp_get_ability( $name ) : null;
 		$data    = $response->getResponse();
 		// The resolver reports failures as exactly { error, code, data? }.
 		$error = is_array( $data ) && isset( $data['error'], $data['code'] ) && 0 === count( array_diff_key( $data, array_flip( array( 'error', 'code', 'data' ) ) ) );
@@ -339,11 +339,16 @@ final class McpCommand {
 		$ai       = self::is_ai_available();
 		$settings = admin_url( 'admin.php?page=' . McpAbilities::PAGE );
 		?>
-		<div class="wrap taxocsie-mcp taxocsie-mcp-command">
-			<header class="taxocsie-mcp__head">
-				<h1><?php esc_html_e( 'AI Command', 'taxonomy-csv-import-export' ); ?></h1>
-				<p class="taxocsie-mcp__lead"><?php esc_html_e( 'Pick a shared post type or taxonomy and tell the AI what to do in your own words. It uses only that item\'s MCP abilities, acts as you, and shows every step it took.', 'taxonomy-csv-import-export' ); ?></p>
-			</header>
+		<div class="wrap taxocsie-ui taxocsie-mcp taxocsie-mcp-command">
+			<?php
+			AdminPage::header(
+				array(
+					'title'       => __( 'AI Command', 'taxonomy-csv-import-export' ),
+					'description' => __( 'Ask in plain words. The AI uses only the abilities of the item you pick, acts as you, and shows every step. Changes need your permission.', 'taxonomy-csv-import-export' ),
+					'tabs'        => McpAbilitiesView::tabs( self::PAGE ),
+				)
+			);
+			?>
 
 			<?php if ( ! $ai ) : ?>
 				<div class="notice notice-warning inline"><p><?php esc_html_e( 'No AI provider is connected, so commands cannot run yet. Activate an AI provider plugin (for example for Anthropic, OpenAI or Google) and add its API key in WordPress.', 'taxonomy-csv-import-export' ); ?></p></div>
@@ -362,11 +367,11 @@ final class McpCommand {
 			endif;
 			?>
 
-			<form class="taxocsie-mcp__card taxocsie-mcp-command__form" data-mcp-command>
-				<div class="taxocsie-mcp-command__fields">
-					<label class="taxocsie-mcp-command__target">
-						<span><?php esc_html_e( 'Work with', 'taxonomy-csv-import-export' ); ?></span>
-						<select name="target" data-mcp-target>
+			<form class="taxocsie-ui-card taxocsie-ui-stack" data-mcp-command>
+				<div class="taxocsie-ui-filters">
+					<div class="taxocsie-ui-field">
+						<label for="taxocsie-mcp-target"><?php esc_html_e( 'Work with', 'taxonomy-csv-import-export' ); ?></label>
+						<select id="taxocsie-mcp-target" name="target" data-mcp-target>
 							<?php
 							$groups = array(
 								'post_type' => __( 'Post types', 'taxonomy-csv-import-export' ),
@@ -403,34 +408,43 @@ final class McpCommand {
 								</optgroup>
 							<?php endforeach; ?>
 						</select>
-					</label>
-					<label class="taxocsie-mcp-command__allow" data-mcp-allow-wrap>
-						<input type="checkbox" name="allow_changes" value="1" data-mcp-allow>
-						<span><?php esc_html_e( 'Allow changes (create, update, delete)', 'taxonomy-csv-import-export' ); ?></span>
-					</label>
+					</div>
+					<div class="taxocsie-mcp-command__abilities" data-mcp-abilities aria-live="polite"></div>
 				</div>
-				<p class="taxocsie-mcp-command__abilities" data-mcp-abilities aria-live="polite"></p>
 
-				<label class="taxocsie-mcp-command__label" for="taxocsie-mcp-command-text"><?php esc_html_e( 'Command', 'taxonomy-csv-import-export' ); ?></label>
-				<textarea id="taxocsie-mcp-command-text" name="command" rows="4" maxlength="<?php echo esc_attr( (string) self::MAX_COMMAND ); ?>" placeholder="<?php esc_attr_e( 'For example: List the 10 newest drafts and tell me which have no excerpt.', 'taxonomy-csv-import-export' ); ?>" data-mcp-text></textarea>
-				<div class="taxocsie-mcp-command__examples" data-mcp-examples>
-					<span><?php esc_html_e( 'Examples:', 'taxonomy-csv-import-export' ); ?></span>
-					<button type="button" class="button button-small" data-example-kind="post_type"><?php esc_html_e( 'How many are published, and which 5 are newest?', 'taxonomy-csv-import-export' ); ?></button>
-					<button type="button" class="button button-small" data-example-kind="post_type"><?php esc_html_e( 'Find drafts older than 30 days', 'taxonomy-csv-import-export' ); ?></button>
-					<button type="button" class="button button-small" data-example-kind="taxonomy"><?php esc_html_e( 'Which terms have no posts?', 'taxonomy-csv-import-export' ); ?></button>
-					<button type="button" class="button button-small" data-example-kind="taxonomy"><?php esc_html_e( 'List terms without a description', 'taxonomy-csv-import-export' ); ?></button>
+				<div class="taxocsie-ui-field">
+					<label for="taxocsie-mcp-command-text"><?php esc_html_e( 'Command', 'taxonomy-csv-import-export' ); ?></label>
+					<textarea id="taxocsie-mcp-command-text" name="command" rows="3" maxlength="<?php echo esc_attr( (string) self::MAX_COMMAND ); ?>" placeholder="<?php esc_attr_e( 'For example: List the 10 newest drafts and tell me which have no excerpt.', 'taxonomy-csv-import-export' ); ?>" data-mcp-text></textarea>
 				</div>
+				<div class="taxocsie-mcp-command__examples" data-mcp-examples>
+					<span class="taxocsie-ui-hint"><?php esc_html_e( 'Examples:', 'taxonomy-csv-import-export' ); ?></span>
+					<button type="button" class="button" data-example-kind="post_type"><?php esc_html_e( 'How many are published, and which 5 are newest?', 'taxonomy-csv-import-export' ); ?></button>
+					<button type="button" class="button" data-example-kind="post_type"><?php esc_html_e( 'Find drafts older than 30 days', 'taxonomy-csv-import-export' ); ?></button>
+					<button type="button" class="button" data-example-kind="taxonomy"><?php esc_html_e( 'Which terms have no posts?', 'taxonomy-csv-import-export' ); ?></button>
+					<button type="button" class="button" data-example-kind="taxonomy"><?php esc_html_e( 'List terms without a description', 'taxonomy-csv-import-export' ); ?></button>
+				</div>
+
+				<label class="taxocsie-ui-option" data-mcp-allow-wrap>
+					<input type="checkbox" name="allow_changes" value="1" data-mcp-allow>
+					<span>
+						<strong><?php esc_html_e( 'Allow changes (create, update, delete)', 'taxonomy-csv-import-export' ); ?></strong>
+						<small class="taxocsie-ui-hint"><?php esc_html_e( 'Off by default.', 'taxonomy-csv-import-export' ); ?></small>
+					</span>
+				</label>
 
 				<div class="taxocsie-mcp-command__actions">
-					<p class="taxocsie-mcp__muted"><?php esc_html_e( 'Your command and the data the abilities return are sent to your AI provider.', 'taxonomy-csv-import-export' ); ?></p>
 					<button type="submit" class="button button-primary" data-mcp-run <?php disabled( ! $ai ); ?>><?php esc_html_e( 'Run command', 'taxonomy-csv-import-export' ); ?></button>
+					<p class="taxocsie-ui-hint"><?php esc_html_e( 'Your command and the data the abilities return are sent to your AI provider.', 'taxonomy-csv-import-export' ); ?></p>
 				</div>
 			</form>
 
-			<section class="taxocsie-mcp__card taxocsie-mcp-command__result" data-mcp-result hidden aria-live="polite">
-				<div class="taxocsie-mcp__card-head"><h2><?php esc_html_e( 'Answer', 'taxonomy-csv-import-export' ); ?></h2></div>
-				<div class="taxocsie-mcp-command__reply" data-mcp-reply></div>
-				<div class="taxocsie-mcp-command__steps" data-mcp-steps></div>
+			<section class="taxocsie-ui-card taxocsie-ui-stack" aria-live="polite">
+				<h2><?php esc_html_e( 'Answer', 'taxonomy-csv-import-export' ); ?></h2>
+				<p class="taxocsie-ui-hint taxocsie-mcp-command__waiting"><?php esc_html_e( 'The answer and every step the AI took appear here.', 'taxonomy-csv-import-export' ); ?></p>
+				<div class="taxocsie-ui-stack" data-mcp-result hidden>
+					<div class="taxocsie-mcp-command__reply" data-mcp-reply></div>
+					<div data-mcp-steps></div>
+				</div>
 			</section>
 		</div>
 		<?php
@@ -445,7 +459,7 @@ final class McpCommand {
 	private static function labels( array $names ): array {
 		$labels = array();
 		foreach ( $names as $name ) {
-			$ability  = wp_get_ability( $name );
+			$ability  = function_exists( 'wp_get_ability' ) ? wp_get_ability( $name ) : null;
 			$labels[] = $ability ? $ability->get_label() : $name;
 		}
 		return $labels;

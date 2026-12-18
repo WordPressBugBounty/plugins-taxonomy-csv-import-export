@@ -1,9 +1,5 @@
 /* Shared data-table finish for WP Taxonomy Manager admin pages. */
-body.wp-admin :is(
-    table[class*="taxocsie-"]:not(.taxocsie-all-terms__table),
-    .taxocsie-duplicate-page table.widefat,
-    .taxocsie-maintenance-page table.widefat
-) {
+body.wp-admin table[class*="taxocsie-"]:not(.taxocsie-all-terms__table) {
     width: 100%;
     border: 0;
     border-collapse: separate;
@@ -12,11 +8,7 @@ body.wp-admin :is(
     color: #354159;
 }
 
-body.wp-admin :is(
-    table[class*="taxocsie-"]:not(.taxocsie-all-terms__table),
-    .taxocsie-duplicate-page table.widefat,
-    .taxocsie-maintenance-page table.widefat
-) thead th {
+body.wp-admin table[class*="taxocsie-"]:not(.taxocsie-all-terms__table) thead th {
     padding: 14px 16px;
     border: 0 !important;
     border-bottom: 1px solid #dfe4ef !important;
@@ -30,16 +22,11 @@ body.wp-admin :is(
     vertical-align: middle;
 }
 
-body.wp-admin table.taxocsie-panel__table thead th a,
-body.wp-admin table.taxocsie-export__preview-table thead th a {
+body.wp-admin table.taxocsie-panel__table thead th a {
     color: #5144bd !important;
 }
 
-body.wp-admin :is(
-    table[class*="taxocsie-"]:not(.taxocsie-all-terms__table),
-    .taxocsie-duplicate-page table.widefat,
-    .taxocsie-maintenance-page table.widefat
-) tbody :is(th, td) {
+body.wp-admin table[class*="taxocsie-"]:not(.taxocsie-all-terms__table) tbody :is(th, td) {
     padding: 14px 16px;
     border: 0;
     border-bottom: 1px solid #edf0f5;
@@ -53,11 +40,7 @@ body.wp-admin .taxocsie-ai-table tbody :is(th, td) {
     vertical-align: top;
 }
 
-body.wp-admin :is(
-    table[class*="taxocsie-"]:not(.taxocsie-all-terms__table),
-    .taxocsie-duplicate-page table.widefat,
-    .taxocsie-maintenance-page table.widefat
-) tbody tr:last-child :is(th, td) {
+body.wp-admin table[class*="taxocsie-"]:not(.taxocsie-all-terms__table) tbody tr:last-child :is(th, td) {
     border-bottom: 1px solid #dfe4ef;
 }
 
@@ -69,11 +52,7 @@ body.wp-admin table.taxocsie-all-terms__table tbody tr.taxocsie-term-edit-row:la
     border-bottom: 1px solid #cbd5e1;
 }
 
-body.wp-admin :is(
-    table[class*="taxocsie-"]:not(.taxocsie-all-terms__table),
-    .taxocsie-duplicate-page table.widefat,
-    .taxocsie-maintenance-page table.widefat
-) tbody tr:not(.is-dirty):not(.is-error):hover :is(th, td) {
+body.wp-admin table[class*="taxocsie-"]:not(.taxocsie-all-terms__table) tbody tr:not(.is-dirty):not(.is-error):hover :is(th, td) {
     background: #f8f7ff;
 }
 
@@ -95,18 +74,11 @@ body.wp-admin :is(
     outline-offset: 1px;
 }
 
-.taxocsie-panel__tablewrap:not(.taxocsie-panel__tablewrap--flush),
-.taxocsie-export__preview-tablewrap,
-.taxocsie-saved-rules__scroll,
-.taxocsie-fields-list__scroll {
+.taxocsie-panel__tablewrap:not(.taxocsie-panel__tablewrap--flush) {
     overflow-x: auto;
     border: 1px solid #dfe4ef;
     border-radius: 12px;
     box-shadow: 0 4px 14px rgba(27, 35, 59, .04);
-}
-
-.taxocsie-duplicate-page__group {
-    overflow-x: auto;
 }
 
 /* All Terms: a line between every column, like the other full-grid tables. The card around it already has the outer border. */
@@ -224,11 +196,7 @@ body.wp-admin .taxocsie-panel--demo-stats .taxocsie-demo-table-actions {
     gap: 8px;
 }
 
-body.wp-admin :is(
-    table[class*="taxocsie-"]:not(.taxocsie-all-terms__table),
-    .taxocsie-duplicate-page table.widefat,
-    .taxocsie-maintenance-page table.widefat
-) code {
+body.wp-admin table[class*="taxocsie-"]:not(.taxocsie-all-terms__table) code {
     padding: 4px 7px;
     border: 1px solid #e6eaf1;
     border-radius: 5px;
@@ -238,16 +206,8 @@ body.wp-admin :is(
 }
 
 @media (max-width: 782px) {
-    body.wp-admin :is(
-        table[class*="taxocsie-"]:not(.taxocsie-all-terms__table),
-        .taxocsie-duplicate-page table.widefat,
-        .taxocsie-maintenance-page table.widefat
-    ) thead th,
-    body.wp-admin :is(
-        table[class*="taxocsie-"]:not(.taxocsie-all-terms__table),
-        .taxocsie-duplicate-page table.widefat,
-        .taxocsie-maintenance-page table.widefat
-    ) tbody :is(th, td) {
+    body.wp-admin table[class*="taxocsie-"]:not(.taxocsie-all-terms__table) thead th,
+    body.wp-admin table[class*="taxocsie-"]:not(.taxocsie-all-terms__table) tbody :is(th, td) {
         padding: 12px 13px;
     }
 }

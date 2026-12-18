@@ -4,7 +4,7 @@
  * Plugin Name: WP Taxonomy Manager – CSV Import, Export & Bulk Term Tools
  * Plugin URI: https://wp-taxonomy-manager.com/
  * Description: Import, export, and manage WordPress taxonomies and terms with CSV. Supports hierarchical terms and custom taxonomies.
- * Version: 2.7.2
+ * Version: 2.8.0
  * Requires at least: 6.0
  * Requires PHP: 8.0
  * Author: Md. Rakib Hossen
@@ -122,7 +122,7 @@ if ( function_exists( 'wtmp_fs' ) ) {
         }
 
         public function define_constants() {
-            define( 'TAXOCSIE_VERSION', '2.7.2' );
+            define( 'TAXOCSIE_VERSION', '2.8.0' );
             define( 'TAXOCSIE_PLUGIN_FILE', __FILE__ );
             define( 'TAXOCSIE_PLUGIN_SLUG', 'taxonomy-csv-import-export' );
             define( 'TAXOCSIE_ROOT_DIR_PATH', plugin_dir_path( __FILE__ ) );
@@ -189,6 +189,7 @@ if ( function_exists( 'wtmp_fs' ) ) {
             TaxoCSIE\McpAbilities::init();
             TaxoCSIE\SupportRequest::init();
             TaxoCSIE\Admin::init();
+            TaxoCSIE\ManagerUsers::init();
             TaxoCSIE\Menu::init();
             TaxoCSIE\Assets::init();
             TaxoCSIE\Freemius::init();

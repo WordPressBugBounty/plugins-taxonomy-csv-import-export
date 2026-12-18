@@ -38,18 +38,12 @@ class Menu {
 		if ( isset( $this->navigation_pages()[ $current_page ] ) ) {
 			$classes .= ' taxocsie-admin-page';
 		}
-		if ( TAXOCSIE_PLUGIN_SLUG . '-create' === $current_page ) {
-			$classes .= ' taxocsie-create-admin-page';
-		}
 		if ( TAXOCSIE_PLUGIN_SLUG . '-license-account' === $current_page ) {
 			$classes .= ' taxocsie-account-admin-page';
 		}
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Presentation mode only.
 		if ( isset( $_GET['taxocsie_embed'] ) && '1' === sanitize_text_field( wp_unslash( $_GET['taxocsie_embed'] ) ) ) {
 			$classes .= ' taxocsie-embedded-admin';
-		}
-		if ( 'taxonomy-csv-import-export-demo' === $current_page ) {
-			$classes .= ' taxocsie-demo-admin-page';
 		}
 
 		return $classes;
@@ -285,6 +279,9 @@ class Menu {
 		wp_enqueue_style( 'taxocsie-admin-navigation', TAXOCSIE_ASSETS_URI . '/css/admin-navigation.css', array( 'dashicons' ), (string) filemtime( $file ) );
 		$script = TAXOCSIE_ASSETS_DIR_PATH . '/js/admin-navigation.js';
 		wp_enqueue_script( 'taxocsie-admin-navigation', TAXOCSIE_ASSETS_URI . '/js/admin-navigation.js', array(), (string) filemtime( $script ), true );
+		// Last on purpose: the shared page look sits on top of the page styles.
+		$ui_style = TAXOCSIE_ASSETS_DIR_PATH . '/css/admin-ui.css';
+		wp_enqueue_style( 'taxocsie-admin-ui', TAXOCSIE_ASSETS_URI . '/css/admin-ui.css', array( 'taxocsie-admin-navigation' ), (string) filemtime( $ui_style ) );
 		GlobalSearch::enqueue( $this->navigation_pages() );
 	}
 
@@ -483,7 +480,7 @@ class Menu {
 		$requested_view = isset( $_GET['manager_view'] ) ? sanitize_key( wp_unslash( $_GET['manager_view'] ) ) : '';
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		$requested_user_action = isset( $_GET['manager_action'] ) ? sanitize_key( wp_unslash( $_GET['manager_action'] ) ) : '';
-		if ( in_array( $requested_user_action, array( 'export', 'import' ), true ) ) {
+		if ( in_array( $requested_user_action, ManagerUsers::can_manage() ? array( 'export', 'import', 'edit' ) : array( 'export', 'import' ), true ) ) {
 			$default_user_action = $requested_user_action;
 		}
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
@@ -497,802 +494,714 @@ class Menu {
 			$default_mode = $requested_view;
 		}
 
-		// Check if preview is requested.
-		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
-		$show_preview              = isset( $_GET['preview'] ) && '1' === $_GET['preview'];
-		$has_initial_action        = $show_preview
-			|| isset( $_GET['imported'] )
-			|| isset( $_GET['user-imported'] )
-			|| in_array( $requested_view, array( 'export', 'import', 'edit', 'order', 'users' ), true );
 		$term_images_available     = class_exists( 'TaxoCSIE\\Premium\\TermImageManager' )
 			&& \TaxoCSIE\Premium\TermImageManager::is_available();
 		$premium_formats_available = class_exists( DataFormats::class ) && DataFormats::is_available();
 		$term_ordering_available   = class_exists( 'TaxoCSIE\\Premium\\TermOrdering' ) && \TaxoCSIE\Premium\TermOrdering::is_available();
+		$term_merge_available      = class_exists( 'TaxoCSIE\\Premium\\DuplicateTerms' )
+			&& class_exists( 'TaxoCSIE\\Premium\\PremiumAccess' )
+			&& ( new \TaxoCSIE\Premium\PremiumAccess() )->can_use_feature( 'duplicate_term_merge' );
 		$upgrade_url               = Freemius::get_upgrade_url();
-		?>
-		<div class="taxocsie-wrap taxocsie-manager-wrap tw-py-6">
-
-			<?php
-			// Before a task is chosen, show what this screen does. Picking a card (or any step button) opens that task.
-			if ( ! $has_initial_action ) {
-				DataManagerOverview::render();
-			}
-			?>
-
-			<div class="taxocsie-manager-nav" aria-label="<?php esc_attr_e( 'Data Manager workspace navigation', 'taxonomy-csv-import-export' ); ?>">
-				<div class="taxocsie-manager-nav__primary">
-					<div class="taxocsie-manager-step-heading"><span class="taxocsie-manager-step-number" aria-hidden="true">1</span><div><strong><?php esc_html_e( 'Choose what to manage', 'taxonomy-csv-import-export' ); ?></strong><p><?php esc_html_e( 'Select taxonomy terms or WordPress users.', 'taxonomy-csv-import-export' ); ?></p></div></div>
-					<div class="taxocsie-manager-nav__sections" role="group" aria-label="<?php esc_attr_e( 'Data type', 'taxonomy-csv-import-export' ); ?>">
-						<button type="button" class="taxocsie-manager-section<?php echo $has_initial_action && 'users' !== $default_mode ? ' is-active' : ''; ?>" data-manager-section="terms" aria-pressed="<?php echo $has_initial_action && 'users' !== $default_mode ? 'true' : 'false'; ?>">
-							<span class="dashicons dashicons-category" aria-hidden="true"></span>
-							<span><strong><?php esc_html_e( 'Categories, tags & terms', 'taxonomy-csv-import-export' ); ?></strong><small><?php esc_html_e( 'Post, product and custom taxonomies', 'taxonomy-csv-import-export' ); ?></small></span>
-						</button>
-						<button type="button" class="taxocsie-manager-section<?php echo $has_initial_action && 'users' === $default_mode ? ' is-active' : ''; ?>" data-manager-section="users" aria-pressed="<?php echo $has_initial_action && 'users' === $default_mode ? 'true' : 'false'; ?>">
-							<span class="dashicons dashicons-groups" aria-hidden="true"></span>
-							<span><strong><?php esc_html_e( 'Users', 'taxonomy-csv-import-export' ); ?></strong><small><?php esc_html_e( 'Transfer WordPress user records', 'taxonomy-csv-import-export' ); ?></small></span>
-						</button>
-					</div>
-				</div>
-
-				<div class="taxocsie-manager-nav__actions<?php echo ! $has_initial_action ? ' is-locked' : ''; ?>" data-locked-message="<?php esc_attr_e( 'Choose what to manage in Step 1 first.', 'taxonomy-csv-import-export' ); ?>"<?php echo ! $has_initial_action ? ' tabindex="0"' : ''; ?>>
-					<div class="taxocsie-manager-step-heading"><span class="taxocsie-manager-step-number" aria-hidden="true">2</span><div><strong><?php esc_html_e( 'Choose an action', 'taxonomy-csv-import-export' ); ?></strong><p><?php esc_html_e( 'Export, import, edit, or order the selected data.', 'taxonomy-csv-import-export' ); ?></p></div></div>
-					<div class="taxocsie-manager-actions" data-manager-actions="terms" role="tablist" aria-label="<?php esc_attr_e( 'Taxonomy term actions', 'taxonomy-csv-import-export' ); ?>"<?php echo 'users' === $default_mode ? ' hidden' : ''; ?>>
-						<button type="button" id="taxocsie-tab-export" class="taxocsie-manager-action<?php echo $has_initial_action && 'export' === $default_mode ? ' is-active' : ''; ?>" data-manager-section="terms" data-panel="taxocsie-export-panel" role="tab" aria-controls="taxocsie-export-panel" aria-selected="<?php echo $has_initial_action && 'export' === $default_mode ? 'true' : 'false'; ?>" tabindex="<?php echo 'export' === $default_mode ? '0' : '-1'; ?>" <?php disabled( ! $has_initial_action ); ?>>
-							<span class="dashicons dashicons-download" aria-hidden="true"></span><?php esc_html_e( 'Export', 'taxonomy-csv-import-export' ); ?>
-						</button>
-						<button type="button" id="taxocsie-tab-import" class="taxocsie-manager-action<?php echo $has_initial_action && 'import' === $default_mode ? ' is-active' : ''; ?>" data-manager-section="terms" data-panel="taxocsie-import-panel" role="tab" aria-controls="taxocsie-import-panel" aria-selected="<?php echo $has_initial_action && 'import' === $default_mode ? 'true' : 'false'; ?>" tabindex="<?php echo 'import' === $default_mode ? '0' : '-1'; ?>" <?php disabled( ! $has_initial_action ); ?>>
-							<span class="dashicons dashicons-upload" aria-hidden="true"></span><?php esc_html_e( 'Import', 'taxonomy-csv-import-export' ); ?>
-						</button>
-						<button type="button" id="taxocsie-tab-edit" class="taxocsie-manager-action<?php echo $has_initial_action && 'edit' === $default_mode ? ' is-active' : ''; ?>" data-manager-section="terms" data-panel="taxocsie-mass-edit-panel" role="tab" aria-controls="taxocsie-mass-edit-panel" aria-selected="<?php echo $has_initial_action && 'edit' === $default_mode ? 'true' : 'false'; ?>" tabindex="<?php echo 'edit' === $default_mode ? '0' : '-1'; ?>" <?php disabled( ! $has_initial_action ); ?>>
-							<span class="dashicons dashicons-edit" aria-hidden="true"></span><?php esc_html_e( 'Edit', 'taxonomy-csv-import-export' ); ?>
-						</button>
-						<button type="button" id="taxocsie-tab-order" class="taxocsie-manager-action<?php echo $has_initial_action && 'order' === $default_mode ? ' is-active' : ''; ?>" data-manager-section="terms" data-panel="taxocsie-order-panel" role="tab" aria-controls="taxocsie-order-panel" aria-selected="<?php echo $has_initial_action && 'order' === $default_mode ? 'true' : 'false'; ?>" tabindex="<?php echo 'order' === $default_mode ? '0' : '-1'; ?>" <?php disabled( ! $has_initial_action ); ?>>
-							<span class="dashicons dashicons-sort" aria-hidden="true"></span><?php esc_html_e( 'Order', 'taxonomy-csv-import-export' ); ?><small class="taxocsie-action-pro">PRO</small>
-						</button>
-					</div>
-					<div class="taxocsie-manager-actions" data-manager-actions="users" role="tablist" aria-label="<?php esc_attr_e( 'User actions', 'taxonomy-csv-import-export' ); ?>"<?php echo 'users' !== $default_mode ? ' hidden' : ''; ?>>
-						<button type="button" id="taxocsie-tab-user-export" class="taxocsie-manager-action<?php echo $has_initial_action && 'users' === $default_mode && 'export' === $default_user_action ? ' is-active' : ''; ?>" data-manager-section="users" data-panel="taxocsie-user-export-panel" role="tab" aria-controls="taxocsie-user-export-panel" aria-selected="<?php echo $has_initial_action && 'users' === $default_mode && 'export' === $default_user_action ? 'true' : 'false'; ?>" tabindex="<?php echo 'export' === $default_user_action ? '0' : '-1'; ?>" <?php disabled( ! $has_initial_action ); ?>>
-							<span class="dashicons dashicons-download" aria-hidden="true"></span><?php esc_html_e( 'Export', 'taxonomy-csv-import-export' ); ?>
-						</button>
-						<button type="button" id="taxocsie-tab-user-import" class="taxocsie-manager-action<?php echo $has_initial_action && 'users' === $default_mode && 'import' === $default_user_action ? ' is-active' : ''; ?>" data-manager-section="users" data-panel="taxocsie-user-import-panel" role="tab" aria-controls="taxocsie-user-import-panel" aria-selected="<?php echo $has_initial_action && 'users' === $default_mode && 'import' === $default_user_action ? 'true' : 'false'; ?>" tabindex="<?php echo 'import' === $default_user_action ? '0' : '-1'; ?>" <?php disabled( ! $has_initial_action ); ?>>
-							<span class="dashicons dashicons-upload" aria-hidden="true"></span><?php esc_html_e( 'Import', 'taxonomy-csv-import-export' ); ?>
-						</button>
-					</div>
-				</div>
-			</div>
-			<noscript><p class="taxocsie-form-help"><?php esc_html_e( 'Choose a task:', 'taxonomy-csv-import-export' ); ?> <a href="<?php echo esc_url( add_query_arg( 'manager_view', 'export' ) ); ?>"><?php esc_html_e( 'Export terms', 'taxonomy-csv-import-export' ); ?></a> &middot; <a href="<?php echo esc_url( add_query_arg( 'manager_view', 'import' ) ); ?>"><?php esc_html_e( 'Import terms', 'taxonomy-csv-import-export' ); ?></a> &middot; <a href="
-			<?php
-			echo esc_url(
-				add_query_arg(
-					array(
-						'manager_view'   => 'users',
-						'manager_action' => 'export',
-					)
-				)
-			);
-			?>
-													"><?php esc_html_e( 'Export users', 'taxonomy-csv-import-export' ); ?></a> &middot; <a href="
-		<?php
-		echo esc_url(
-			add_query_arg(
-				array(
-					'manager_view'   => 'users',
-					'manager_action' => 'import',
-				)
-			)
+		$is_users                  = 'users' === $default_mode;
+		$term_tabs                 = array(
+			'export' => array( 'taxocsie-export-panel', __( 'Export', 'taxonomy-csv-import-export' ) ),
+			'import' => array( 'taxocsie-import-panel', __( 'Import', 'taxonomy-csv-import-export' ) ),
+			'edit'   => array( 'taxocsie-mass-edit-panel', __( 'Edit', 'taxonomy-csv-import-export' ) ),
+			'order'  => array( 'taxocsie-order-panel', __( 'Order · PRO', 'taxonomy-csv-import-export' ) ),
 		);
+		$user_tabs                 = array(
+			'export' => array( 'taxocsie-user-export-panel', __( 'Export', 'taxonomy-csv-import-export' ) ),
+			'import' => array( 'taxocsie-user-import-panel', __( 'Import', 'taxonomy-csv-import-export' ) ),
+		);
+		if ( ManagerUsers::can_manage() ) {
+			$user_tabs['edit'] = array( 'taxocsie-user-edit-panel', __( 'Edit', 'taxonomy-csv-import-export' ) );
+		}
 		?>
-"><?php esc_html_e( 'Import users', 'taxonomy-csv-import-export' ); ?></a></p></noscript>
-			<div class="taxocsie-manager-current-step<?php echo ! $has_initial_action ? ' is-locked' : ''; ?>" data-locked-message="<?php esc_attr_e( 'Choose an action in Step 2 first to use these options.', 'taxonomy-csv-import-export' ); ?>"<?php echo ! $has_initial_action ? ' tabindex="0"' : ''; ?>><span class="taxocsie-manager-step-number" aria-hidden="true">3</span><div><strong><?php esc_html_e( 'Complete the task', 'taxonomy-csv-import-export' ); ?></strong><p><?php esc_html_e( 'Work through the options below, then complete the selected action.', 'taxonomy-csv-import-export' ); ?></p></div></div>
+		<div class="taxocsie-wrap taxocsie-manager-wrap">
+
+			<header class="taxocsie-manager-header">
+				<div class="taxocsie-manager-header__top">
+					<h1><?php esc_html_e( 'Data Manager', 'taxonomy-csv-import-export' ); ?></h1>
+					<div class="taxocsie-manager-switch" role="group" aria-label="<?php esc_attr_e( 'Data type', 'taxonomy-csv-import-export' ); ?>">
+						<button type="button" class="taxocsie-manager-section<?php echo $is_users ? '' : ' is-active'; ?>" data-manager-section="terms" aria-pressed="<?php echo $is_users ? 'false' : 'true'; ?>"><?php esc_html_e( 'Terms', 'taxonomy-csv-import-export' ); ?></button>
+						<button type="button" class="taxocsie-manager-section<?php echo $is_users ? ' is-active' : ''; ?>" data-manager-section="users" aria-pressed="<?php echo $is_users ? 'true' : 'false'; ?>"><?php esc_html_e( 'Users', 'taxonomy-csv-import-export' ); ?></button>
+					</div>
+				</div>
+				<div class="taxocsie-manager-actions" data-manager-actions="terms" role="tablist" aria-label="<?php esc_attr_e( 'Taxonomy term actions', 'taxonomy-csv-import-export' ); ?>"<?php echo $is_users ? ' hidden' : ''; ?>>
+					<?php
+					foreach ( $term_tabs as $tab => $tab_data ) {
+						$this->render_manager_tab( 'terms', $tab, $tab_data[0], $tab_data[1], $tab === $default_mode, $is_users ? 'export' === $tab : $tab === $default_mode );
+					}
+					?>
+				</div>
+				<div class="taxocsie-manager-actions" data-manager-actions="users" role="tablist" aria-label="<?php esc_attr_e( 'User actions', 'taxonomy-csv-import-export' ); ?>"<?php echo $is_users ? '' : ' hidden'; ?>>
+					<?php
+					foreach ( $user_tabs as $tab => $tab_data ) {
+						$this->render_manager_tab( 'users', $tab, $tab_data[0], $tab_data[1], $is_users && $tab === $default_user_action, $tab === $default_user_action );
+					}
+					?>
+				</div>
+			</header>
 
 			<!-- Export Panel -->
-			<div
-				id="taxocsie-export-panel"
-				role="tabpanel" aria-labelledby="taxocsie-tab-export"
-				class="taxocsie-manager-panel taxocsie-panel<?php echo ! $has_initial_action ? ' is-locked' : ''; ?> tw-mt-4 tw-overflow-hidden tw-rounded-2xl tw-border tw-border-slate-200 tw-bg-white tw-shadow-soft"
-				<?php echo 'export' !== $default_mode ? ' style="display:none;"' : ''; ?>
-				<?php echo ! $has_initial_action ? ' inert' : ''; ?>
-			>
-				<div class="tw-flex tw-items-center tw-gap-3 tw-border-b tw-border-slate-100 tw-bg-slate-50/80 tw-px-6 tw-py-5 sm:tw-px-8">
-					<div class="tw-flex tw-h-10 tw-w-10 tw-items-center tw-justify-center tw-rounded-xl tw-bg-brand-100 tw-text-brand-700">
-						<span class="dashicons dashicons-download tw-text-xl" aria-hidden="true"></span>
-					</div>
-					<div>
-						<h2 class="tw-m-0 tw-text-base tw-font-bold tw-text-slate-900">
-							<?php esc_html_e( 'Export categories, tags & terms', 'taxonomy-csv-import-export' ); ?>
-						</h2>
-						<p class="tw-m-0 tw-mt-1 tw-text-sm tw-text-slate-500"><?php esc_html_e( 'Choose categories, tags or another taxonomy. Preview the terms, then download the file.', 'taxonomy-csv-import-export' ); ?></p>
-					</div>
-				</div>
-
-				<form id="taxocsie-export-form" class="taxocsie-panel__form tw-px-6 tw-py-7 sm:tw-px-8" method="post">
+			<div id="taxocsie-export-panel" role="tabpanel" aria-labelledby="taxocsie-tab-export" class="taxocsie-manager-panel"<?php echo 'export' !== $default_mode ? ' hidden' : ''; ?>>
+				<form id="taxocsie-export-form" method="post">
 					<?php wp_nonce_field( 'taxonomy_csv_export', 'taxonomy_csv_export_nonce' ); ?>
 					<input type="hidden" name="taxonomy_export_csv" value="1">
 
-					<div class="taxocsie-export-layout">
-					<div class="taxocsie-export-layout__column">
-					<div class="taxocsie-manager-substep"><span>1</span><div><strong><?php esc_html_e( 'Choose taxonomy and format', 'taxonomy-csv-import-export' ); ?></strong><p><?php esc_html_e( 'Select the terms to include and the file type to download.', 'taxonomy-csv-import-export' ); ?></p></div></div>
-					<div class="taxocsie-panel__row tw-flex tw-flex-col tw-gap-5 lg:tw-flex-row lg:tw-items-end">
-						<div class="tw-w-full lg:tw-max-w-md">
-							<label class="tw-mb-2 tw-block tw-text-sm tw-font-semibold tw-text-slate-700" for="export-taxonomy"><?php esc_html_e( 'What do you want to export?', 'taxonomy-csv-import-export' ); ?></label>
-						<select
-							class="taxocsie-panel__select tw-h-11 tw-w-full tw-max-w-none tw-rounded-lg tw-border tw-border-slate-300 tw-bg-white tw-px-3.5 tw-text-sm tw-text-slate-800 tw-shadow-sm tw-outline-none tw-transition focus:tw-border-brand-500 focus:tw-ring-4 focus:tw-ring-brand-100"
-							id="export-taxonomy"
-							name="taxocsie_type"
-							required
-						>
-							<option value="">
-								<?php esc_html_e( 'Select Taxonomy', 'taxonomy-csv-import-export' ); ?>
-							</option>
-
-							<?php foreach ( $taxonomies as $taxonomy ) : ?>
-								<option value="<?php echo esc_attr( $taxonomy->name ); ?>">
+					<div class="taxocsie-manager-columns">
+						<div class="taxocsie-manager-card taxocsie-export-options">
+							<fieldset class="taxocsie-export-sources">
+								<legend class="taxocsie-manager-card__title"><?php esc_html_e( 'What do you want to export?', 'taxonomy-csv-import-export' ); ?></legend>
+								<div class="taxocsie-export-sources__list">
 									<?php
-									echo esc_html(
-										$taxonomy->label . ' (' . $taxonomy->name . ')'
-									);
+									$is_first = true;
+									foreach ( $taxonomies as $taxonomy ) :
+										$term_total = wp_count_terms(
+											array(
+												'taxonomy' => $taxonomy->name,
+												'hide_empty' => false,
+											)
+										);
+										$term_total = is_wp_error( $term_total ) ? 0 : absint( $term_total );
+										?>
+										<label class="taxocsie-export-source">
+											<input type="radio" name="taxocsie_type" value="<?php echo esc_attr( $taxonomy->name ); ?>" data-label="<?php echo esc_attr( $taxonomy->label ); ?>" required <?php checked( $is_first ); ?>>
+											<span class="taxocsie-export-source__name"><?php echo esc_html( $taxonomy->label ); ?><small><?php echo esc_html( $taxonomy->name ); ?></small></span>
+											<span class="taxocsie-export-source__count"><?php echo esc_html( number_format_i18n( $term_total ) ); ?></span>
+										</label>
+										<?php
+										$is_first = false;
+									endforeach;
 									?>
-								</option>
-							<?php endforeach; ?>
-						</select>
-						</div>
-
-						<div class="tw-w-full lg:tw-w-auto">
-							<label class="tw-mb-2 tw-block tw-text-sm tw-font-semibold tw-text-slate-700" for="taxocsie-export-format"><?php esc_html_e( 'File format', 'taxonomy-csv-import-export' ); ?></label>
-							<select class="taxocsie-panel__select tw-h-11 tw-w-full tw-rounded-lg tw-border tw-border-slate-300 tw-bg-white tw-px-3.5 tw-text-sm tw-text-slate-800 tw-shadow-sm" id="taxocsie-export-format" name="taxocsie_format">
-								<option value="csv"><?php esc_html_e( 'CSV (.csv)', 'taxonomy-csv-import-export' ); ?></option>
-								<option value="xlsx" <?php disabled( ! $premium_formats_available ); ?>><?php echo esc_html( $premium_formats_available ? __( 'Excel (.xlsx)', 'taxonomy-csv-import-export' ) : __( 'Excel (.xlsx) — Pro', 'taxonomy-csv-import-export' ) ); ?></option>
-								<option value="json" <?php disabled( ! $premium_formats_available ); ?>><?php echo esc_html( $premium_formats_available ? __( 'JSON (.json)', 'taxonomy-csv-import-export' ) : __( 'JSON (.json) — Pro', 'taxonomy-csv-import-export' ) ); ?></option>
-							</select>
-						</div>
-
-					</div>
-					<p class="taxocsie-form-help"><?php esc_html_e( 'All terms in the selected taxonomy are included unless you add filters below.', 'taxonomy-csv-import-export' ); ?></p>
-					<?php if ( ! $premium_formats_available ) : ?>
-						<div class="taxocsie-format-pro-note">
-							<span class="dashicons dashicons-lock" aria-hidden="true"></span>
-							<span><?php esc_html_e( 'Excel and JSON formats are available with Pro.', 'taxonomy-csv-import-export' ); ?> <a href="<?php echo esc_url( $upgrade_url ); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'Upgrade to Pro', 'taxonomy-csv-import-export' ); ?></a></span>
-						</div>
-					<?php endif; ?>
-					</div>
-
-					<div class="taxocsie-export-layout__column">
-					<div class="taxocsie-manager-substep"><span>2</span><div><strong><?php esc_html_e( 'Refine the export', 'taxonomy-csv-import-export' ); ?></strong><p><?php esc_html_e( 'Filters and term images are optional.', 'taxonomy-csv-import-export' ); ?></p></div></div>
-					<details class="taxocsie-export-filters">
-						<summary>
-							<span><span class="dashicons dashicons-filter" aria-hidden="true"></span><span class="taxocsie-export-filters__heading"><strong><?php esc_html_e( 'Filter exported terms', 'taxonomy-csv-import-export' ); ?></strong><small><?php esc_html_e( 'Choose which terms to include.', 'taxonomy-csv-import-export' ); ?></small></span></span>
-							<small><?php esc_html_e( 'Optional', 'taxonomy-csv-import-export' ); ?></small>
-						</summary>
-						<div class="taxocsie-export-filters__grid">
-							<label class="taxocsie-export-filter taxocsie-export-filter--check">
-								<input type="checkbox" name="taxocsie_filter_hide_empty" value="1">
-								<span><strong><?php esc_html_e( 'Hide empty terms', 'taxonomy-csv-import-export' ); ?></strong><small><?php esc_html_e( 'Only include terms assigned to content.', 'taxonomy-csv-import-export' ); ?></small></span>
-							</label>
-							<div class="taxocsie-export-filter taxocsie-export-filter--name">
-								<label for="taxocsie-filter-name"><?php esc_html_e( 'Name filter', 'taxonomy-csv-import-export' ); ?></label>
-								<small class="taxocsie-export-filter__hint" id="taxocsie-filter-name-hint"><?php esc_html_e( 'Match terms by name.', 'taxonomy-csv-import-export' ); ?></small>
-								<div class="taxocsie-export-filter__joined">
-									<select name="taxocsie_filter_name_match" aria-label="<?php esc_attr_e( 'Name matching method', 'taxonomy-csv-import-export' ); ?>">
-										<option value="contains"><?php esc_html_e( 'Contains', 'taxonomy-csv-import-export' ); ?></option>
-										<option value="prefix"><?php esc_html_e( 'Starts with', 'taxonomy-csv-import-export' ); ?></option>
-									</select>
-									<input type="search" id="taxocsie-filter-name" name="taxocsie_filter_name" aria-describedby="taxocsie-filter-name-hint" placeholder="<?php esc_attr_e( 'Term name', 'taxonomy-csv-import-export' ); ?>">
 								</div>
+							</fieldset>
+
+							<div id="taxocsie-export-images-option">
+								<label class="taxocsie-manager-check" for="taxocsie-include-images">
+									<input type="checkbox" id="taxocsie-include-images" data-available="<?php echo $term_images_available ? '1' : '0'; ?>" name="taxocsie_include_images" value="1" <?php checked( $term_images_available ); ?> <?php disabled( ! $term_images_available ); ?>>
+									<span><?php esc_html_e( 'Include term images', 'taxonomy-csv-import-export' ); ?></span>
+									<?php if ( ! $term_images_available ) : ?>
+										<span class="taxocsie-manager-pro"><?php esc_html_e( 'PRO', 'taxonomy-csv-import-export' ); ?></span>
+									<?php endif; ?>
+								</label>
 							</div>
-							<div class="taxocsie-export-filter">
-								<label for="taxocsie-filter-parent"><?php esc_html_e( 'Parent', 'taxonomy-csv-import-export' ); ?></label>
-								<small class="taxocsie-export-filter__hint" id="taxocsie-filter-parent-hint"><?php esc_html_e( 'Limit the export to top-level terms if needed.', 'taxonomy-csv-import-export' ); ?></small>
-								<select id="taxocsie-filter-parent" name="taxocsie_filter_parent" aria-describedby="taxocsie-filter-parent-hint">
-									<option value="any"><?php esc_html_e( 'Any parent', 'taxonomy-csv-import-export' ); ?></option>
-									<option value="root"><?php esc_html_e( 'Top-level terms only', 'taxonomy-csv-import-export' ); ?></option>
+
+							<div class="taxocsie-manager-field">
+								<label for="taxocsie-export-format"><?php esc_html_e( 'File format', 'taxonomy-csv-import-export' ); ?></label>
+								<select id="taxocsie-export-format" name="taxocsie_format">
+									<?php $this->render_format_options( $premium_formats_available, __( 'CSV (.csv)', 'taxonomy-csv-import-export' ) ); ?>
 								</select>
 							</div>
-							<div class="taxocsie-export-filter">
-								<span class="taxocsie-export-filter__label"><?php esc_html_e( 'Term count', 'taxonomy-csv-import-export' ); ?></span>
-								<small class="taxocsie-export-filter__hint" id="taxocsie-filter-count-hint"><?php esc_html_e( 'Set a minimum or maximum number of assigned items.', 'taxonomy-csv-import-export' ); ?></small>
-								<div class="taxocsie-export-filter__range">
-									<input type="number" min="0" name="taxocsie_filter_count_min" aria-label="<?php esc_attr_e( 'Minimum term count', 'taxonomy-csv-import-export' ); ?>" aria-describedby="taxocsie-filter-count-hint" placeholder="<?php esc_attr_e( 'Minimum', 'taxonomy-csv-import-export' ); ?>">
-									<span>&ndash;</span>
-									<input type="number" min="0" name="taxocsie_filter_count_max" aria-label="<?php esc_attr_e( 'Maximum term count', 'taxonomy-csv-import-export' ); ?>" aria-describedby="taxocsie-filter-count-hint" placeholder="<?php esc_attr_e( 'Maximum', 'taxonomy-csv-import-export' ); ?>">
-								</div>
-							</div>
-						</div>
-					</details>
 
-					<div id="taxocsie-export-images-option" class="taxocsie-export-images-option">
-						<label class="taxocsie-export-images-option__label" for="taxocsie-include-images">
-							<input
-								type="checkbox"
-								id="taxocsie-include-images"
-								data-available="<?php echo $term_images_available ? '1' : '0'; ?>"
-								name="taxocsie_include_images"
-								value="1"
-								<?php checked( $term_images_available ); ?>
-								<?php disabled( ! $term_images_available ); ?>
-							>
-							<span class="taxocsie-export-images-option__content">
-								<span class="taxocsie-export-images-option__heading">
-									<strong><?php esc_html_e( 'Include term images', 'taxonomy-csv-import-export' ); ?></strong>
-									<?php if ( ! $term_images_available ) : ?>
-										<span class="taxocsie-export-images-option__badge"><?php esc_html_e( 'Pro', 'taxonomy-csv-import-export' ); ?></span>
-									<?php endif; ?>
-								</span>
-								<small><?php esc_html_e( 'Add each term’s Media Library image URL to the CSV.', 'taxonomy-csv-import-export' ); ?></small>
-							</span>
-						</label>
-						<?php if ( ! $term_images_available ) : ?>
-							<a class="taxocsie-export-images-option__upgrade" href="<?php echo esc_url( $upgrade_url ); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'Upgrade to enable term images', 'taxonomy-csv-import-export' ); ?></a>
-						<?php endif; ?>
+							<?php if ( ! $premium_formats_available || ! $term_images_available ) : ?>
+								<p class="taxocsie-manager-hint"><?php esc_html_e( 'Excel, JSON and term images are available with Pro.', 'taxonomy-csv-import-export' ); ?> <a href="<?php echo esc_url( $upgrade_url ); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'Upgrade to Pro', 'taxonomy-csv-import-export' ); ?></a></p>
+							<?php endif; ?>
+
+							<details class="taxocsie-export-filters">
+								<summary><?php esc_html_e( 'Filters (optional)', 'taxonomy-csv-import-export' ); ?></summary>
+								<div class="taxocsie-export-filters__fields">
+									<div class="taxocsie-manager-field">
+										<label for="taxocsie-filter-name"><?php esc_html_e( 'Name', 'taxonomy-csv-import-export' ); ?></label>
+										<div class="taxocsie-export-filters__pair">
+											<select name="taxocsie_filter_name_match" aria-label="<?php esc_attr_e( 'Name matching method', 'taxonomy-csv-import-export' ); ?>">
+												<option value="contains"><?php esc_html_e( 'Contains', 'taxonomy-csv-import-export' ); ?></option>
+												<option value="prefix"><?php esc_html_e( 'Starts with', 'taxonomy-csv-import-export' ); ?></option>
+											</select>
+											<input type="search" id="taxocsie-filter-name" name="taxocsie_filter_name" placeholder="<?php esc_attr_e( 'Term name', 'taxonomy-csv-import-export' ); ?>">
+										</div>
+									</div>
+									<div class="taxocsie-manager-field">
+										<label for="taxocsie-filter-parent"><?php esc_html_e( 'Parent', 'taxonomy-csv-import-export' ); ?></label>
+										<select id="taxocsie-filter-parent" name="taxocsie_filter_parent">
+											<option value="any"><?php esc_html_e( 'Any parent', 'taxonomy-csv-import-export' ); ?></option>
+											<option value="root"><?php esc_html_e( 'Top-level terms only', 'taxonomy-csv-import-export' ); ?></option>
+										</select>
+									</div>
+									<div class="taxocsie-manager-field">
+										<span class="taxocsie-manager-field__label" id="taxocsie-filter-count-label"><?php esc_html_e( 'Term count', 'taxonomy-csv-import-export' ); ?></span>
+										<div class="taxocsie-export-filters__pair" role="group" aria-labelledby="taxocsie-filter-count-label">
+											<input type="number" min="0" name="taxocsie_filter_count_min" aria-label="<?php esc_attr_e( 'Minimum term count', 'taxonomy-csv-import-export' ); ?>" placeholder="<?php esc_attr_e( 'Minimum', 'taxonomy-csv-import-export' ); ?>">
+											<input type="number" min="0" name="taxocsie_filter_count_max" aria-label="<?php esc_attr_e( 'Maximum term count', 'taxonomy-csv-import-export' ); ?>" placeholder="<?php esc_attr_e( 'Maximum', 'taxonomy-csv-import-export' ); ?>">
+										</div>
+									</div>
+									<label class="taxocsie-manager-check">
+										<input type="checkbox" name="taxocsie_filter_hide_empty" value="1">
+										<span><?php esc_html_e( 'Hide empty terms', 'taxonomy-csv-import-export' ); ?></span>
+									</label>
+								</div>
+							</details>
+						</div>
+
+						<section class="taxocsie-manager-card taxocsie-export-preview" aria-labelledby="taxocsie-export-preview-title">
+							<div class="taxocsie-manager-card__head">
+								<h2 class="taxocsie-manager-card__title" id="taxocsie-export-preview-title"><?php esc_html_e( 'Live preview', 'taxonomy-csv-import-export' ); ?></h2>
+								<span id="taxocsie-export-preview-note" class="taxocsie-manager-muted" role="status"></span>
+							</div>
+							<div id="export-preview-container" class="taxocsie-manager-scroll">
+								<table class="dm-table">
+									<thead><tr>
+										<th scope="col"><?php esc_html_e( 'Name', 'taxonomy-csv-import-export' ); ?></th>
+										<th scope="col"><?php esc_html_e( 'Parent', 'taxonomy-csv-import-export' ); ?></th>
+										<th scope="col"><?php esc_html_e( 'Count', 'taxonomy-csv-import-export' ); ?></th>
+									</tr></thead>
+									<tbody id="taxocsie-export-preview-rows"></tbody>
+								</table>
+							</div>
+							<p id="taxocsie-export-preview-empty" class="taxocsie-manager-empty" hidden></p>
+						</section>
 					</div>
-					</div>
-					</div>
-					<div class="taxocsie-export-layout__footer">
-					<div class="taxocsie-panel__actions taxocsie-export-actions tw-flex tw-flex-wrap tw-gap-3">
-						<button type="button" id="export-preview-btn" class="button taxocsie-panel__btn-preview tw-inline-flex tw-h-11 tw-items-center tw-justify-center tw-rounded-lg tw-border tw-border-slate-300 tw-bg-white tw-px-5 tw-text-sm tw-font-semibold tw-text-slate-700 tw-shadow-sm tw-transition hover:tw-border-brand-500 hover:tw-text-brand-700 focus:tw-ring-4 focus:tw-ring-brand-100"><?php esc_html_e( 'Preview', 'taxonomy-csv-import-export' ); ?></button>
-						<button type="submit" class="button button-primary taxocsie-panel__btn-submit tw-inline-flex tw-h-11 tw-items-center tw-justify-center tw-rounded-lg tw-border-0 tw-bg-brand-600 tw-px-6 tw-text-sm tw-font-semibold tw-text-white tw-shadow-sm tw-transition hover:tw-bg-brand-700 focus:tw-ring-4 focus:tw-ring-brand-100"><?php esc_html_e( 'Download CSV', 'taxonomy-csv-import-export' ); ?></button>
-					</div>
+
+					<div class="taxocsie-manager-bar">
+						<span id="taxocsie-export-summary" class="taxocsie-manager-bar__note"></span>
+						<button type="submit" class="dm-button dm-button--primary dm-button--large taxocsie-panel__btn-submit"><?php esc_html_e( 'Download', 'taxonomy-csv-import-export' ); ?></button>
 					</div>
 				</form>
-
-				<div
-					id="export-preview-container"
-					class="taxocsie-panel__preview tw-border-t tw-border-slate-100 tw-px-6 tw-py-6 sm:tw-px-8"
-					<?php echo ! $show_preview ? 'style="display:none;"' : ''; ?>
-				></div>
 			</div>
 
 			<!-- Import Panel -->
-			<div
-				id="taxocsie-import-panel"
-				role="tabpanel" aria-labelledby="taxocsie-tab-import"
-				class="taxocsie-manager-panel taxocsie-panel taxocsie-import-wizard tw-mt-4 tw-overflow-hidden tw-rounded-2xl tw-border tw-border-slate-200 tw-bg-white tw-shadow-soft"
-				<?php echo ! $has_initial_action || 'import' !== $default_mode ? ' style="display:none;"' : ''; ?>
-			>
-				<div class="taxocsie-import-wizard__steps" aria-label="<?php esc_attr_e( 'CSV import progress', 'taxonomy-csv-import-export' ); ?>">
-					<button type="button" class="taxocsie-import-step is-active" data-import-step="1" aria-current="step">
-						<span>1</span>
-						<?php esc_html_e( 'Choose destination', 'taxonomy-csv-import-export' ); ?>
-					</button>
-					<button type="button" class="taxocsie-import-step" data-import-step="2">
-						<span>2</span>
-						<?php esc_html_e( 'Upload file', 'taxonomy-csv-import-export' ); ?>
-					</button>
-					<button type="button" class="taxocsie-import-step" data-import-step="3">
-						<span>3</span>
-						<?php esc_html_e( 'Confirm import', 'taxonomy-csv-import-export' ); ?>
-					</button>
+			<div id="taxocsie-import-panel" role="tabpanel" aria-labelledby="taxocsie-tab-import" class="taxocsie-manager-panel"<?php echo 'import' !== $default_mode ? ' hidden' : ''; ?>>
+				<?php
+				// phpcs:ignore WordPress.Security.NonceVerification.Recommended
+				if ( isset( $_GET['imported'] ) ) {
+					$this->render_import_results();
+				}
+				?>
+				<div class="taxocsie-import-steps" aria-label="<?php esc_attr_e( 'Import progress', 'taxonomy-csv-import-export' ); ?>">
+					<button type="button" class="taxocsie-import-step is-active" data-import-step="1" aria-current="step"><?php esc_html_e( '1. Upload', 'taxonomy-csv-import-export' ); ?></button>
+					<button type="button" class="taxocsie-import-step" data-import-step="2"><?php esc_html_e( '2. Match columns', 'taxonomy-csv-import-export' ); ?></button>
+					<button type="button" class="taxocsie-import-step" data-import-step="3"><?php esc_html_e( '3. Check', 'taxonomy-csv-import-export' ); ?></button>
 				</div>
 
-				<form
-					id="taxocsie-import-wizard-form"
-					class="taxocsie-import-wizard__form"
-					method="post"
-					enctype="multipart/form-data"
-				>
+				<form id="taxocsie-import-wizard-form" class="taxocsie-manager-card taxocsie-import-form" method="post" enctype="multipart/form-data">
 					<?php wp_nonce_field( 'taxonomy_csv_import', 'taxonomy_csv_import_nonce' ); ?>
 					<input type="hidden" name="taxonomy_import_csv" value="1">
 
-					<section class="taxocsie-import-stage is-active" data-import-stage="1">
-						<header class="taxocsie-import-wizard__intro">
-							<h2><?php esc_html_e( 'Choose where terms will go', 'taxonomy-csv-import-export' ); ?></h2>
-							<p><?php esc_html_e( 'Choose a destination taxonomy. For post categories, select Categories (category).', 'taxonomy-csv-import-export' ); ?></p>
-						</header>
-
-						<div class="taxocsie-import-wizard__destination">
-							<label for="taxonomy">
-								<span class="dashicons dashicons-category" aria-hidden="true"></span>
-								<span>
-									<strong><?php esc_html_e( 'Destination category, tag or taxonomy', 'taxonomy-csv-import-export' ); ?></strong>
-									<small><?php esc_html_e( 'The file must contain term names. Existing names or slugs are skipped.', 'taxonomy-csv-import-export' ); ?></small>
-								</span>
-							</label>
-							<select class="taxocsie-panel__select" id="taxonomy" name="taxocsie_type" required>
-								<option value=""><?php esc_html_e( 'Select Taxonomy', 'taxonomy-csv-import-export' ); ?></option>
-								<?php foreach ( $taxonomies as $taxonomy ) : ?>
-									<option value="<?php echo esc_attr( $taxonomy->name ); ?>"><?php echo esc_html( $taxonomy->label . ' (' . $taxonomy->name . ')' ); ?></option>
-								<?php endforeach; ?>
-							</select>
-						</div>
-
-						<div class="taxocsie-import-stage__actions taxocsie-import-stage__actions--end">
-							<button type="button" class="button button-primary taxocsie-wizard-next" data-next-step="2">
-								<?php esc_html_e( 'Continue to upload', 'taxonomy-csv-import-export' ); ?>
-								<span class="dashicons dashicons-arrow-right-alt2" aria-hidden="true"></span>
-							</button>
-						</div>
-					</section>
-
-					<section class="taxocsie-import-stage" data-import-stage="2" hidden>
-						<header class="taxocsie-import-wizard__intro">
-							<h2 id="taxocsie-import-upload-title"><?php esc_html_e( 'Upload your CSV file', 'taxonomy-csv-import-export' ); ?></h2>
-							<p><?php esc_html_e( 'Choose a file with a name field. For CSV, match its columns below or download sample data.', 'taxonomy-csv-import-export' ); ?></p>
-						</header>
-
-						<div class="taxocsie-import-format-field">
-							<label class="tw-mb-2 tw-block tw-text-sm tw-font-semibold tw-text-slate-700" for="taxocsie-import-format"><?php esc_html_e( 'File format', 'taxonomy-csv-import-export' ); ?></label>
-							<select class="taxocsie-panel__select" id="taxocsie-import-format" name="taxocsie_format">
-								<option value="csv"><?php esc_html_e( 'CSV (.csv or .txt)', 'taxonomy-csv-import-export' ); ?></option>
-								<option value="xlsx" <?php disabled( ! $premium_formats_available ); ?>><?php echo esc_html( $premium_formats_available ? __( 'Excel (.xlsx)', 'taxonomy-csv-import-export' ) : __( 'Excel (.xlsx) — Pro', 'taxonomy-csv-import-export' ) ); ?></option>
-								<option value="json" <?php disabled( ! $premium_formats_available ); ?>><?php echo esc_html( $premium_formats_available ? __( 'JSON (.json)', 'taxonomy-csv-import-export' ) : __( 'JSON (.json) — Pro', 'taxonomy-csv-import-export' ) ); ?></option>
-							</select>
-							<?php if ( ! $premium_formats_available ) : ?>
-								<div class="taxocsie-format-pro-note">
-									<span class="dashicons dashicons-lock" aria-hidden="true"></span>
-									<span><?php esc_html_e( 'Excel and JSON formats are available with Pro.', 'taxonomy-csv-import-export' ); ?> <a href="<?php echo esc_url( $upgrade_url ); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'Upgrade to Pro', 'taxonomy-csv-import-export' ); ?></a></span>
-								</div>
-							<?php endif; ?>
-						</div>
-
-						<div id="taxocsie-upload-section" class="taxocsie-upload-section" tabindex="0">
-						<div class="taxocsie-upload-section__content">
-							<span class="taxocsie-upload-section__icon dashicons dashicons-cloud-upload" aria-hidden="true"></span>
-							<h3 id="taxocsie-upload-heading"><?php esc_html_e( 'Drag and drop your CSV file here', 'taxonomy-csv-import-export' ); ?></h3>
-							<p id="taxocsie-upload-formats"><?php esc_html_e( 'Supported formats: .csv and .txt', 'taxonomy-csv-import-export' ); ?></p>
-							<input
-								type="file"
-								name="csv_file"
-								id="csv_file"
-								accept=".csv,.txt,text/csv,text/plain"
-								required
-							>
-							<label class="taxocsie-file-upload-btn" for="csv_file">
-								<span class="dashicons dashicons-media-spreadsheet" aria-hidden="true"></span>
-								<span id="taxocsie-file-button-label"><?php esc_html_e( 'Choose a CSV file', 'taxonomy-csv-import-export' ); ?></span>
-							</label>
-							<div id="file-status" class="taxocsie-file-status" aria-live="polite">
-								<span class="dashicons dashicons-media-spreadsheet" aria-hidden="true"></span>
-								<span class="taxocsie-file-empty"><?php esc_html_e( 'No file selected', 'taxonomy-csv-import-export' ); ?></span>
+					<section class="taxocsie-import-stage is-active" data-import-stage="1" aria-labelledby="taxocsie-import-upload-title">
+						<h2 class="screen-reader-text" id="taxocsie-import-upload-title"><?php esc_html_e( 'Upload your file', 'taxonomy-csv-import-export' ); ?></h2>
+						<div class="taxocsie-import-fields">
+							<div class="taxocsie-manager-field">
+								<label for="taxonomy"><?php esc_html_e( 'Import into', 'taxonomy-csv-import-export' ); ?></label>
+								<select id="taxonomy" name="taxocsie_type" required>
+									<option value=""><?php esc_html_e( 'Select taxonomy', 'taxonomy-csv-import-export' ); ?></option>
+									<?php foreach ( $taxonomies as $taxonomy ) : ?>
+										<option value="<?php echo esc_attr( $taxonomy->name ); ?>"><?php echo esc_html( $taxonomy->label . ' (' . $taxonomy->name . ')' ); ?></option>
+									<?php endforeach; ?>
+								</select>
+							</div>
+							<div class="taxocsie-manager-field">
+								<label for="taxocsie-import-format"><?php esc_html_e( 'File format', 'taxonomy-csv-import-export' ); ?></label>
+								<select id="taxocsie-import-format" name="taxocsie_format">
+									<?php $this->render_format_options( $premium_formats_available, __( 'CSV (.csv or .txt)', 'taxonomy-csv-import-export' ) ); ?>
+								</select>
 							</div>
 						</div>
-						</div>
 
-						<section class="taxocsie-column-mapper" id="taxocsie-column-mapper" aria-labelledby="taxocsie-column-mapper-title" hidden>
-							<header class="taxocsie-column-mapper__heading">
-								<div>
-									<h3 id="taxocsie-column-mapper-title"><?php esc_html_e( 'Map CSV columns', 'taxonomy-csv-import-export' ); ?></h3>
-									<p><?php esc_html_e( 'Match each file column to a term field. Name is required; choose Ignore for columns you do not need.', 'taxonomy-csv-import-export' ); ?></p>
-								</div>
-								<span id="taxocsie-column-mapper-status" class="taxocsie-column-mapper__status" role="status"></span>
-							</header>
-							<div class="taxocsie-column-mapper__table-wrap">
-								<table class="taxocsie-column-mapper__table">
-									<thead><tr><th scope="col"><?php esc_html_e( 'CSV column', 'taxonomy-csv-import-export' ); ?></th><th scope="col"><?php esc_html_e( 'Import as', 'taxonomy-csv-import-export' ); ?></th></tr></thead>
-									<tbody id="taxocsie-column-mapping-rows"></tbody>
-								</table>
-							</div>
-						</section>
-
-						<div class="taxocsie-import-stage__actions">
-							<button type="button" class="button taxocsie-wizard-back" data-previous-step="1">
-								<span class="dashicons dashicons-arrow-left-alt2" aria-hidden="true"></span>
-								<?php esc_html_e( 'Back', 'taxonomy-csv-import-export' ); ?>
-							</button>
-							<a class="button taxocsie-template-button taxocsie-csv-only-note" href="<?php echo esc_url( TAXOCSIE_ASSETS_URI . '/templates/taxonomy-import-template.csv' ); ?>" download>
-								<span class="dashicons dashicons-download" aria-hidden="true"></span>
-								<?php esc_html_e( 'Download data', 'taxonomy-csv-import-export' ); ?>
-							</a>
-							<button type="button" class="button button-primary taxocsie-wizard-next" data-next-step="3">
-								<?php esc_html_e( 'Confirm import', 'taxonomy-csv-import-export' ); ?>
-								<span class="dashicons dashicons-arrow-right-alt2" aria-hidden="true"></span>
-							</button>
-						</div>
-
-						<div class="taxocsie-csv-only-note tw-mt-4 tw-rounded-xl tw-border tw-border-slate-200 tw-bg-slate-50 tw-p-4 tw-text-sm tw-text-slate-600">
-							<strong class="tw-text-slate-800"><?php esc_html_e( 'Custom term links', 'taxonomy-csv-import-export' ); ?></strong>
-							<p class="tw-mb-0 tw-mt-1"><?php esc_html_e( 'Add an optional custom_link column with an internal or external HTTP(S) URL. Imported links replace the normal term archive URL.', 'taxonomy-csv-import-export' ); ?></p>
-							<?php
-							$custom_meta_keys = class_exists( \TaxoCSIE\Premium\Admin\TermMetaTransfer::class ) ? array_column( \TaxoCSIE\Premium\Admin\TermMetaTransfer::custom_meta_fields(), 'key' ) : array();
-							if ( $custom_meta_keys ) :
+						<div id="taxocsie-upload-section" class="taxocsie-upload-section">
+							<h3 id="taxocsie-upload-heading"><?php esc_html_e( 'Drop your CSV file here', 'taxonomy-csv-import-export' ); ?></h3>
+							<input type="file" name="csv_file" id="csv_file" class="taxocsie-upload-section__input" accept=".csv,.txt,text/csv,text/plain" aria-describedby="file-status" required>
+							<label class="dm-button dm-button--primary" for="csv_file"><?php esc_html_e( 'Choose file', 'taxonomy-csv-import-export' ); ?></label>
+							<div id="file-status" class="taxocsie-file-status" aria-live="polite"></div>
+							<p class="taxocsie-csv-only-note taxocsie-manager-muted">
+								<?php
+								echo wp_kses(
+									sprintf(
+										/* translators: %s: link to the sample CSV file. */
+										__( 'or %s', 'taxonomy-csv-import-export' ),
+										'<a href="' . esc_url( TAXOCSIE_ASSETS_URI . '/templates/taxonomy-import-template.csv' ) . '" download>' . esc_html__( 'download a sample CSV', 'taxonomy-csv-import-export' ) . '</a>'
+									),
+									array(
+										'a' => array(
+											'href'     => true,
+											'download' => true,
+										),
+									)
+								);
 								?>
-								<p class="tw-mb-0 tw-mt-1">
-									<?php
-									/* translators: %s: comma-separated term meta keys. */
-									echo esc_html( sprintf( __( 'Custom meta columns from Settings are also accepted: %s.', 'taxonomy-csv-import-export' ), implode( ', ', $custom_meta_keys ) ) );
-									?>
-								</p>
-							<?php endif; ?>
+							</p>
 						</div>
 
-						<div class="taxocsie-csv-only-note tw-mt-4 tw-rounded-xl tw-border tw-border-slate-200 tw-bg-slate-50 tw-p-4 tw-text-sm tw-text-slate-600">
-							<strong class="tw-text-slate-800"><?php esc_html_e( 'Term images', 'taxonomy-csv-import-export' ); ?> <a class="tw-ml-1 tw-rounded-full tw-bg-brand-100 tw-px-2 tw-py-0.5 tw-text-xs tw-text-brand-700 tw-no-underline" href="<?php echo esc_url( $upgrade_url ); ?>" target="_blank" rel="noopener noreferrer" aria-label="<?php esc_attr_e( 'View Pro pricing on our website', 'taxonomy-csv-import-export' ); ?>"><?php esc_html_e( 'Pro', 'taxonomy-csv-import-export' ); ?></a></strong>
-							<?php if ( $term_images_available ) : ?>
-								<p class="tw-mb-0 tw-mt-1"><?php esc_html_e( 'Add an image_source column with a public HTTP or HTTPS image URL. Images are downloaded into the Media Library and generated during import.', 'taxonomy-csv-import-export' ); ?></p>
-							<?php else : ?>
-								<p class="tw-mb-0 tw-mt-1"><?php esc_html_e( 'Image URLs in CSV files require Pro. Terms will still import without images.', 'taxonomy-csv-import-export' ); ?> <a href="<?php echo esc_url( $upgrade_url ); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'Upgrade', 'taxonomy-csv-import-export' ); ?></a></p>
-							<?php endif; ?>
+						<?php if ( ! $premium_formats_available ) : ?>
+							<p class="taxocsie-manager-hint"><?php esc_html_e( 'Excel and JSON formats are available with Pro.', 'taxonomy-csv-import-export' ); ?> <a href="<?php echo esc_url( $upgrade_url ); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'Upgrade to Pro', 'taxonomy-csv-import-export' ); ?></a></p>
+						<?php endif; ?>
+
+						<details class="taxocsie-csv-only-note taxocsie-import-help">
+							<summary><?php esc_html_e( 'Which columns can I use?', 'taxonomy-csv-import-export' ); ?></summary>
+							<ul>
+								<li><?php esc_html_e( 'A name column is required. Slug, description and parent slug are optional.', 'taxonomy-csv-import-export' ); ?></li>
+								<li><?php esc_html_e( 'Parent rows can appear anywhere in the file; they are created before their children. A term path column such as "Clothing > Men > Shirts" creates missing parents.', 'taxonomy-csv-import-export' ); ?></li>
+								<li><?php esc_html_e( 'Add an optional custom_link column with an internal or external HTTP(S) URL. Imported links replace the normal term archive URL.', 'taxonomy-csv-import-export' ); ?></li>
+								<?php
+								$custom_meta_keys = class_exists( \TaxoCSIE\Premium\Admin\TermMetaTransfer::class ) ? array_column( \TaxoCSIE\Premium\Admin\TermMetaTransfer::custom_meta_fields(), 'key' ) : array();
+								if ( $custom_meta_keys ) :
+									?>
+									<li>
+										<?php
+										/* translators: %s: comma-separated term meta keys. */
+										echo esc_html( sprintf( __( 'Custom meta columns from Settings are also accepted: %s.', 'taxonomy-csv-import-export' ), implode( ', ', $custom_meta_keys ) ) );
+										?>
+									</li>
+								<?php endif; ?>
+								<?php if ( $term_images_available ) : ?>
+									<li><?php esc_html_e( 'Add an image_source column with a public HTTP or HTTPS image URL. Images are downloaded into the Media Library and generated during import.', 'taxonomy-csv-import-export' ); ?></li>
+								<?php else : ?>
+									<li><?php esc_html_e( 'Image URLs in CSV files require Pro. Terms will still import without images.', 'taxonomy-csv-import-export' ); ?> <a href="<?php echo esc_url( $upgrade_url ); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'Upgrade', 'taxonomy-csv-import-export' ); ?></a></li>
+								<?php endif; ?>
+							</ul>
+						</details>
+
+						<div class="taxocsie-import-stage__actions">
+							<button type="button" class="dm-button dm-button--primary taxocsie-wizard-next" data-next-step="2"><?php esc_html_e( 'Continue', 'taxonomy-csv-import-export' ); ?></button>
 						</div>
 					</section>
 
-					<section class="taxocsie-import-stage" data-import-stage="3" hidden>
-						<header class="taxocsie-import-wizard__intro">
-							<h2><?php esc_html_e( 'Confirm destination and import', 'taxonomy-csv-import-export' ); ?></h2>
-							<p><?php esc_html_e( 'This creates new terms. Existing names or slugs are skipped; this CSV import does not update them.', 'taxonomy-csv-import-export' ); ?></p>
-						</header>
-
-						<div class="taxocsie-import-review">
-							<div class="taxocsie-import-review__item">
-								<span class="dashicons dashicons-category" aria-hidden="true"></span>
-								<span><small><?php esc_html_e( 'Destination taxonomy', 'taxonomy-csv-import-export' ); ?></small><strong id="taxocsie-review-taxonomy">&mdash;</strong></span>
-							</div>
-							<div class="taxocsie-import-review__item">
-								<span class="dashicons dashicons-media-spreadsheet" aria-hidden="true"></span>
-								<span><small id="taxocsie-review-file-label"><?php esc_html_e( 'CSV file', 'taxonomy-csv-import-export' ); ?></small><strong id="taxocsie-review-file">&mdash;</strong></span>
-							</div>
+					<section class="taxocsie-import-stage" data-import-stage="2" aria-labelledby="taxocsie-column-mapper-title" hidden>
+						<div class="taxocsie-manager-card__head">
+							<h2 id="taxocsie-column-mapper-title"><?php esc_html_e( 'We matched your columns. Fix only what is wrong.', 'taxonomy-csv-import-export' ); ?></h2>
+							<span id="taxocsie-column-mapper-status" class="taxocsie-column-mapper__status" role="status"></span>
 						</div>
-						<p class="taxocsie-form-help"><?php esc_html_e( 'Parent rows can appear anywhere in the file; they are created before their children. A term path column such as "Clothing > Men > Shirts" creates missing parents. You can undo an import from Recent CSV imports.', 'taxonomy-csv-import-export' ); ?></p>
-
+						<div id="taxocsie-column-mapper" class="taxocsie-manager-scroll" hidden>
+							<table class="dm-table dm-table--mapper">
+								<thead class="screen-reader-text"><tr><th scope="col"><?php esc_html_e( 'CSV column', 'taxonomy-csv-import-export' ); ?></th><th scope="col"><?php esc_html_e( 'Import as', 'taxonomy-csv-import-export' ); ?></th><th scope="col"><?php esc_html_e( 'Status', 'taxonomy-csv-import-export' ); ?></th></tr></thead>
+								<tbody id="taxocsie-column-mapping-rows"></tbody>
+							</table>
+						</div>
 						<div class="taxocsie-import-stage__actions">
-							<button type="button" class="button taxocsie-wizard-back" data-previous-step="2">
-								<span class="dashicons dashicons-arrow-left-alt2" aria-hidden="true"></span>
-								<?php esc_html_e( 'Back', 'taxonomy-csv-import-export' ); ?>
-							</button>
-							<button type="submit" class="button button-primary taxocsie-import-wizard__submit">
-								<span class="dashicons dashicons-upload" aria-hidden="true"></span>
-								<?php esc_html_e( 'Import CSV', 'taxonomy-csv-import-export' ); ?>
-							</button>
+							<button type="button" class="dm-button taxocsie-wizard-back" data-previous-step="1"><?php esc_html_e( 'Back', 'taxonomy-csv-import-export' ); ?></button>
+							<button type="button" class="dm-button dm-button--primary taxocsie-wizard-next" data-next-step="3"><?php esc_html_e( 'Continue', 'taxonomy-csv-import-export' ); ?></button>
+						</div>
+					</section>
+
+					<section class="taxocsie-import-stage" data-import-stage="3" aria-labelledby="taxocsie-import-check-title" hidden>
+						<h2 id="taxocsie-import-check-title"><?php esc_html_e( 'Check before importing', 'taxonomy-csv-import-export' ); ?></h2>
+						<dl class="taxocsie-import-review">
+							<div><dt><?php esc_html_e( 'Import into', 'taxonomy-csv-import-export' ); ?></dt><dd id="taxocsie-review-taxonomy">&mdash;</dd></div>
+							<div><dt><?php esc_html_e( 'File', 'taxonomy-csv-import-export' ); ?></dt><dd id="taxocsie-review-file">&mdash;</dd></div>
+							<div class="taxocsie-csv-only-note"><dt><?php esc_html_e( 'Columns to import', 'taxonomy-csv-import-export' ); ?></dt><dd id="taxocsie-review-columns">&mdash;</dd></div>
+						</dl>
+						<?php $this->render_import_check( 'taxocsie-import-check', __( 'new terms', 'taxonomy-csv-import-export' ) ); ?>
+						<p class="taxocsie-manager-hint taxocsie-csv-only-note"><?php esc_html_e( 'This creates new terms. Existing names or slugs are skipped; use Advanced Import to update them. You can undo a CSV import from Recent CSV imports.', 'taxonomy-csv-import-export' ); ?></p>
+						<p class="taxocsie-manager-hint taxocsie-pro-format-note" hidden><?php esc_html_e( 'This creates new terms. On existing terms only the custom meta fields in the file are updated.', 'taxonomy-csv-import-export' ); ?></p>
+						<div class="taxocsie-import-stage__actions">
+							<button type="button" class="dm-button taxocsie-wizard-back" data-previous-step="2"><?php esc_html_e( 'Back', 'taxonomy-csv-import-export' ); ?></button>
+							<button type="submit" class="dm-button dm-button--primary taxocsie-import-wizard__submit"><?php esc_html_e( 'Start import', 'taxonomy-csv-import-export' ); ?></button>
 						</div>
 					</section>
 				</form>
-
-				<!-- Import Results -->
-				<?php
-				// phpcs:ignore WordPress.Security.NonceVerification.Recommended
-				if ( isset( $_GET['imported'] ) ) :
-					$csv_data     = get_transient( 'taxoscie_csv_data' );
-					$skipped_data = get_transient( 'taxoscie_csv_skipped' );
-					$has_images   = (bool) get_transient( 'taxoscie_csv_has_images' );
-					$image_errors = get_transient( 'taxoscie_csv_image_errors' );
-					$has_links    = (bool) get_transient( 'taxoscie_csv_has_custom_links' );
-					$has_icons    = (bool) get_transient( 'taxoscie_csv_has_icons' );
-					$link_errors  = get_transient( 'taxoscie_csv_link_errors' );
-					$field_errors = get_transient( 'taxoscie_csv_field_errors' );
-					$field_saved  = (int) get_transient( 'taxoscie_csv_field_saved' );
-					$extra_heads  = get_transient( 'taxoscie_csv_extra_columns' );
-					$extra_heads  = is_array( $extra_heads ) ? $extra_heads : array();
-
-					$csv_data     = is_array( $csv_data ) ? $csv_data : array();
-					$skipped_data = is_array( $skipped_data ) ? $skipped_data : array();
-					$image_errors = is_array( $image_errors ) ? $image_errors : array();
-					$link_errors  = is_array( $link_errors ) ? $link_errors : array();
-					$field_errors = is_array( $field_errors ) ? $field_errors : array();
-
-					$imported_count = count( $csv_data );
-					$skipped_count  = count( $skipped_data );
-					?>
-
-					<div class="notice notice-success taxocsie-panel__notice">
-						<p>
-							<?php
-							printf(
-								/* translators: 1: imported count, 2: skipped count. */
-								esc_html__(
-									'Import finished: %1$d new term(s) created; %2$d existing or invalid term(s) skipped.',
-									'taxonomy-csv-import-export'
-								),
-								esc_html( $imported_count ),
-								esc_html( $skipped_count )
-							);
-							?>
-						</p>
-					</div>
-
-					<?php if ( ! empty( $image_errors ) ) : ?>
-						<div class="notice notice-warning taxocsie-panel__notice">
-							<p><strong><?php esc_html_e( 'Some terms were imported, but their images could not be generated:', 'taxonomy-csv-import-export' ); ?></strong></p>
-							<ul>
-								<?php foreach ( $image_errors as $image_error ) : ?>
-									<li><?php echo esc_html( ( $image_error['term'] ?? '' ) . ': ' . ( $image_error['message'] ?? '' ) ); ?></li>
-								<?php endforeach; ?>
-							</ul>
-						</div>
-					<?php endif; ?>
-
-					<?php if ( $field_saved > 0 ) : ?>
-						<div class="notice notice-info taxocsie-panel__notice">
-							<p>
-								<?php
-								printf(
-									/* translators: %d: number of saved custom field values. */
-									esc_html__( 'Custom field values saved: %d.', 'taxonomy-csv-import-export' ),
-									esc_html( $field_saved )
-								);
-								?>
-							</p>
-						</div>
-					<?php endif; ?>
-
-					<?php if ( ! empty( $field_errors ) ) : ?>
-						<div class="notice notice-warning taxocsie-panel__notice">
-							<strong><?php esc_html_e( 'Some terms were imported, but these custom field values were rejected:', 'taxonomy-csv-import-export' ); ?></strong>
-							<?php
-							// The notice becomes a toast showing only its first paragraph, so keep the details together there.
-							$field_error_lines = array_map(
-								static function ( $field_error ) {
-									return ( $field_error['term'] ?? '' ) . ' - ' . ( $field_error['message'] ?? '' );
-								},
-								array_slice( $field_errors, 0, 5 )
-							);
-							$field_error_more  = count( $field_errors ) - count( $field_error_lines );
-							?>
-							<p>
-								<?php
-								echo esc_html( implode( '; ', $field_error_lines ) );
-								if ( $field_error_more > 0 ) {
-									/* translators: %d: number of further rejected values. */
-									echo esc_html( ' ' . sprintf( __( '(+%d more)', 'taxonomy-csv-import-export' ), $field_error_more ) );
-								}
-								?>
-							</p>
-						</div>
-					<?php endif; ?>
-
-					<?php if ( ! empty( $link_errors ) ) : ?>
-						<div class="notice notice-warning taxocsie-panel__notice">
-							<p><strong><?php esc_html_e( 'Some terms were imported, but their custom links were rejected:', 'taxonomy-csv-import-export' ); ?></strong></p>
-							<ul>
-								<?php foreach ( $link_errors as $link_error ) : ?>
-									<li><?php echo esc_html( ( $link_error['term'] ?? '' ) . ': ' . ( $link_error['message'] ?? '' ) ); ?></li>
-								<?php endforeach; ?>
-							</ul>
-						</div>
-					<?php endif; ?>
-
-					<?php if ( ! empty( $csv_data ) ) : ?>
-
-						<h3 class="taxocsie-result__title">
-							<?php
-							printf(
-								/* translators: %d: imported count. */
-								esc_html__(
-									'Imported Terms (%d)',
-									'taxonomy-csv-import-export'
-								),
-								esc_html( $imported_count )
-							);
-							?>
-						</h3>
-
-						<div class="taxocsie-panel__tablewrap">
-							<table class="widefat striped taxocsie-panel__table taxocsie-enhanced-table">
-								<thead>
-									<tr>
-										<th>
-											<?php esc_html_e( 'Title', 'taxonomy-csv-import-export' ); ?>
-										</th>
-										<th>
-											<?php esc_html_e( 'Slug', 'taxonomy-csv-import-export' ); ?>
-										</th>
-										<th>
-											<?php esc_html_e( 'Description', 'taxonomy-csv-import-export' ); ?>
-										</th>
-										<th>
-											<?php esc_html_e( 'Parent Slug', 'taxonomy-csv-import-export' ); ?>
-										</th>
-										<?php if ( $has_links ) : ?>
-											<th><?php esc_html_e( 'Custom Link', 'taxonomy-csv-import-export' ); ?></th>
-										<?php endif; ?>
-										<?php if ( $has_icons ) : ?>
-											<th><?php esc_html_e( 'Icon', 'taxonomy-csv-import-export' ); ?></th>
-										<?php endif; ?>
-										<?php if ( $has_images ) : ?>
-											<th><?php esc_html_e( 'Image Source', 'taxonomy-csv-import-export' ); ?></th>
-										<?php endif; ?>
-										<?php foreach ( $extra_heads as $extra_head ) : ?>
-											<th><?php echo esc_html( $extra_head ); ?></th>
-										<?php endforeach; ?>
-									</tr>
-								</thead>
-
-								<tbody>
-									<?php foreach ( $csv_data as $row ) : ?>
-										<tr>
-											<?php foreach ( $row as $cell ) : ?>
-												<td>
-													<?php
-													echo esc_html(
-														html_entity_decode( $cell )
-													);
-													?>
-												</td>
-											<?php endforeach; ?>
-										</tr>
-									<?php endforeach; ?>
-								</tbody>
-							</table>
-						</div>
-
-					<?php endif; ?>
-
-					<?php if ( ! empty( $skipped_data ) ) : ?>
-
-						<div class="notice notice-warning taxocsie-panel__notice">
-							<p>
-								<?php
-								printf(
-									/* translators: %d: skipped count. */
-									esc_html__(
-										'%d term(s) were skipped because they already exist or could not be imported.',
-										'taxonomy-csv-import-export'
-									),
-									esc_html( $skipped_count )
-								);
-								?>
-							</p>
-						</div>
-
-						<h3 class="taxocsie-result__title taxocsie-result__title--skipped">
-							<?php
-							printf(
-								/* translators: %d: skipped count. */
-								esc_html__(
-									'Skipped Terms (%d)',
-									'taxonomy-csv-import-export'
-								),
-								esc_html( $skipped_count )
-							);
-							?>
-						</h3>
-
-						<div class="taxocsie-panel__tablewrap">
-							<table class="widefat striped taxocsie-panel__table taxocsie-panel__table--skipped taxocsie-enhanced-table">
-								<thead>
-									<tr>
-										<th>
-											<?php esc_html_e( 'Title', 'taxonomy-csv-import-export' ); ?>
-										</th>
-										<th>
-											<?php esc_html_e( 'Slug', 'taxonomy-csv-import-export' ); ?>
-										</th>
-										<th>
-											<?php esc_html_e( 'Description', 'taxonomy-csv-import-export' ); ?>
-										</th>
-										<th>
-											<?php esc_html_e( 'Parent Slug', 'taxonomy-csv-import-export' ); ?>
-										</th>
-										<?php if ( $has_links ) : ?>
-											<th><?php esc_html_e( 'Custom Link', 'taxonomy-csv-import-export' ); ?></th>
-										<?php endif; ?>
-										<?php if ( $has_icons ) : ?>
-											<th><?php esc_html_e( 'Icon', 'taxonomy-csv-import-export' ); ?></th>
-										<?php endif; ?>
-										<?php if ( $has_images ) : ?>
-											<th><?php esc_html_e( 'Image Source', 'taxonomy-csv-import-export' ); ?></th>
-										<?php endif; ?>
-										<?php foreach ( $extra_heads as $extra_head ) : ?>
-											<th><?php echo esc_html( $extra_head ); ?></th>
-										<?php endforeach; ?>
-									</tr>
-								</thead>
-
-								<tbody>
-									<?php foreach ( $skipped_data as $row ) : ?>
-										<tr>
-											<?php foreach ( $row as $cell ) : ?>
-												<td>
-													<?php
-													echo esc_html(
-														html_entity_decode( $cell )
-													);
-													?>
-												</td>
-											<?php endforeach; ?>
-										</tr>
-									<?php endforeach; ?>
-								</tbody>
-							</table>
-						</div>
-
-					<?php endif; ?>
-
-				<?php endif; ?>
 
 				<?php ImportHistory::render(); ?>
 			</div>
 
 			<!-- Inline term editor -->
-			<div
-				id="taxocsie-mass-edit-panel"
-				role="tabpanel" aria-labelledby="taxocsie-tab-edit"
-				class="taxocsie-manager-panel taxocsie-panel taxocsie-mass-editor tw-mt-4 tw-overflow-hidden tw-rounded-2xl tw-border tw-border-slate-200 tw-bg-white tw-shadow-soft"
-				<?php echo ! $has_initial_action || 'edit' !== $default_mode ? ' style="display:none;"' : ''; ?>
-			>
-				<div class="tw-flex tw-items-center tw-gap-3 tw-border-b tw-border-slate-100 tw-bg-slate-50/80 tw-px-6 tw-py-5 sm:tw-px-8">
-					<div class="tw-flex tw-h-10 tw-w-10 tw-items-center tw-justify-center tw-rounded-xl tw-bg-brand-100 tw-text-brand-700">
-						<span class="dashicons dashicons-edit" aria-hidden="true"></span>
+			<div id="taxocsie-mass-edit-panel" role="tabpanel" aria-labelledby="taxocsie-tab-edit" class="taxocsie-manager-panel"<?php echo 'edit' !== $default_mode ? ' hidden' : ''; ?>>
+				<div class="taxocsie-manager-card">
+					<div class="taxocsie-mass-editor__top">
+						<fieldset class="taxocsie-mass-editor__chips">
+							<legend class="screen-reader-text"><?php esc_html_e( 'Taxonomy', 'taxonomy-csv-import-export' ); ?></legend>
+							<?php
+							$taxonomy_labels = array_count_values( wp_list_pluck( $taxonomies, 'label' ) );
+							$is_first        = true;
+							foreach ( $taxonomies as $taxonomy ) :
+								?>
+								<label class="taxocsie-mass-chip">
+									<input type="radio" name="taxocsie_mass_taxonomy" value="<?php echo esc_attr( $taxonomy->name ); ?>" data-hierarchical="<?php echo $taxonomy->hierarchical ? '1' : '0'; ?>" <?php checked( $is_first ); ?>>
+									<span><?php echo esc_html( $taxonomy->label ); ?><?php if ( $taxonomy_labels[ $taxonomy->label ] > 1 ) : ?>
+										<small><?php echo esc_html( $taxonomy->name ); ?></small>
+									<?php endif; ?></span>
+								</label>
+								<?php
+								$is_first = false;
+							endforeach;
+							?>
+						</fieldset>
+						<input type="search" id="taxocsie-mass-search" class="taxocsie-mass-search" aria-label="<?php esc_attr_e( 'Search terms', 'taxonomy-csv-import-export' ); ?>" placeholder="<?php esc_attr_e( 'Search name or slug', 'taxonomy-csv-import-export' ); ?>">
 					</div>
-					<div>
-						<h2 class="tw-m-0 tw-text-base tw-font-bold tw-text-slate-900"><?php esc_html_e( 'Inline Term Editor', 'taxonomy-csv-import-export' ); ?></h2>
-						<p class="tw-m-0 tw-mt-1 tw-text-sm tw-text-slate-500"><?php esc_html_e( 'Edit multiple term names and slugs, then save all changed rows together.', 'taxonomy-csv-import-export' ); ?></p>
-					</div>
-				</div>
 
-				<div class="taxocsie-mass-editor__controls">
-					<div class="taxocsie-mass-editor__field">
-						<label for="taxocsie-mass-taxonomy"><?php esc_html_e( 'Taxonomy', 'taxonomy-csv-import-export' ); ?></label>
-						<select id="taxocsie-mass-taxonomy" class="taxocsie-panel__select">
-							<option value=""><?php esc_html_e( 'Select taxonomy', 'taxonomy-csv-import-export' ); ?></option>
-							<?php foreach ( $taxonomies as $taxonomy ) : ?>
-								<option value="<?php echo esc_attr( $taxonomy->name ); ?>"><?php echo esc_html( $taxonomy->label . ' (' . $taxonomy->name . ')' ); ?></option>
-							<?php endforeach; ?>
-						</select>
+					<div id="taxocsie-mass-bulk" class="taxocsie-mass-editor__bulk" data-delete-url="<?php echo esc_url( admin_url( 'admin.php?page=' . TAXOCSIE_PLUGIN_SLUG . '-all-terms&taxocsie_review=delete' ) ); ?>" data-delete-limit="<?php echo esc_attr( TermDeleteReview::MAX_TERMS ); ?>"<?php echo $term_merge_available ? ' data-merge-url="' . esc_url( admin_url( 'admin.php?page=' . TAXOCSIE_PLUGIN_SLUG . '-duplicates' ) ) . '"' : ''; ?> hidden>
+						<strong><?php esc_html_e( 'Bulk actions', 'taxonomy-csv-import-export' ); ?></strong>
+						<span id="taxocsie-mass-bulk-hint" class="taxocsie-mass-hint taxocsie-manager-muted"></span>
+						<button type="button" class="dm-button" id="taxocsie-mass-parent" aria-expanded="false" aria-controls="taxocsie-mass-parent-form"><?php esc_html_e( 'Change parent', 'taxonomy-csv-import-export' ); ?></button>
+						<?php if ( $term_merge_available ) : ?>
+							<a class="dm-button" id="taxocsie-mass-merge" href="#"><?php esc_html_e( 'Merge', 'taxonomy-csv-import-export' ); ?></a>
+						<?php endif; ?>
+						<a class="dm-button" id="taxocsie-mass-delete" href="#"><?php esc_html_e( 'Delete…', 'taxonomy-csv-import-export' ); ?></a>
+						<div id="taxocsie-mass-parent-form" class="taxocsie-mass-editor__bulk-form" hidden>
+							<label for="taxocsie-mass-new-parent"><?php esc_html_e( 'New parent', 'taxonomy-csv-import-export' ); ?></label>
+							<select id="taxocsie-mass-new-parent"></select>
+							<button type="button" class="dm-button dm-button--primary" id="taxocsie-mass-parent-apply"><?php esc_html_e( 'Move terms', 'taxonomy-csv-import-export' ); ?></button>
+							<button type="button" class="dm-button" id="taxocsie-mass-parent-cancel"><?php esc_html_e( 'Cancel', 'taxonomy-csv-import-export' ); ?></button>
+						</div>
 					</div>
-					<div class="taxocsie-mass-editor__field taxocsie-mass-editor__field--search">
-						<label for="taxocsie-mass-search"><?php esc_html_e( 'Search terms', 'taxonomy-csv-import-export' ); ?></label>
-						<input type="search" id="taxocsie-mass-search" placeholder="<?php esc_attr_e( 'Filter by name or slug', 'taxonomy-csv-import-export' ); ?>">
-					</div>
-					<button type="button" id="taxocsie-mass-load" class="button button-primary">
-						<span class="dashicons dashicons-update" aria-hidden="true"></span><?php esc_html_e( 'Load terms', 'taxonomy-csv-import-export' ); ?>
-					</button>
-				</div>
 
-				<div id="taxocsie-mass-status" class="taxocsie-mass-editor__status" role="status" aria-live="polite">
-					<?php esc_html_e( 'Choose a taxonomy to begin editing.', 'taxonomy-csv-import-export' ); ?>
-				</div>
-				<div id="taxocsie-mass-table-controls" class="taxocsie-table-controls taxocsie-mass-editor__table-controls" hidden>
-					<div class="taxocsie-table-total-wrap"><span class="dashicons dashicons-list-view" aria-hidden="true"></span><strong id="taxocsie-mass-total">0</strong><span><?php esc_html_e( 'total', 'taxonomy-csv-import-export' ); ?></span></div>
-					<div class="taxocsie-table-pagination">
+					<div id="taxocsie-mass-table-wrap" class="taxocsie-manager-scroll" hidden>
+						<table class="dm-table dm-table--edit">
+							<thead><tr>
+								<th scope="col"><input type="checkbox" id="taxocsie-mass-select-all" aria-label="<?php esc_attr_e( 'Select all terms on this page', 'taxonomy-csv-import-export' ); ?>"></th>
+								<th scope="col"><?php esc_html_e( 'Name', 'taxonomy-csv-import-export' ); ?></th>
+								<th scope="col"><?php esc_html_e( 'Slug', 'taxonomy-csv-import-export' ); ?></th>
+								<th scope="col"><?php esc_html_e( 'Parent', 'taxonomy-csv-import-export' ); ?></th>
+								<th scope="col"><?php esc_html_e( 'Count', 'taxonomy-csv-import-export' ); ?></th>
+							</tr></thead>
+							<tbody id="taxocsie-mass-rows"></tbody>
+						</table>
+					</div>
+					<p id="taxocsie-mass-empty" class="taxocsie-manager-empty" hidden></p>
+
+					<div id="taxocsie-mass-table-controls" class="taxocsie-manager-pager" hidden>
+						<span class="taxocsie-pager-status taxocsie-manager-muted" id="taxocsie-mass-status" role="status" aria-live="polite"></span>
 						<label for="taxocsie-mass-per-page"><?php esc_html_e( 'Rows per page', 'taxonomy-csv-import-export' ); ?></label>
-						<select id="taxocsie-mass-per-page" class="taxocsie-table-per-page"><option value="5">5</option><option value="10" selected>10</option><option value="20">20</option><option value="50">50</option></select>
-						<span class="taxocsie-page-status"><span id="taxocsie-mass-current-page">1</span> <?php esc_html_e( 'of', 'taxonomy-csv-import-export' ); ?> <span id="taxocsie-mass-total-pages">1</span></span>
-						<div class="taxocsie-pagination-buttons"><button type="button" id="taxocsie-mass-prev" aria-label="<?php esc_attr_e( 'Previous page', 'taxonomy-csv-import-export' ); ?>" disabled><span class="dashicons dashicons-arrow-left-alt2" aria-hidden="true"></span></button><button type="button" id="taxocsie-mass-next" aria-label="<?php esc_attr_e( 'Next page', 'taxonomy-csv-import-export' ); ?>" disabled><span class="dashicons dashicons-arrow-right-alt2" aria-hidden="true"></span></button></div>
+						<select id="taxocsie-mass-per-page"><option value="5">5</option><option value="10" selected>10</option><option value="20">20</option><option value="50">50</option></select>
+						<button type="button" id="taxocsie-mass-prev" class="dm-button dm-button--icon" aria-label="<?php esc_attr_e( 'Previous page', 'taxonomy-csv-import-export' ); ?>" disabled>&larr;</button>
+						<span id="taxocsie-mass-page-label"></span>
+						<button type="button" id="taxocsie-mass-next" class="dm-button dm-button--icon" aria-label="<?php esc_attr_e( 'Next page', 'taxonomy-csv-import-export' ); ?>" disabled>&rarr;</button>
 					</div>
 				</div>
 
-				<div id="taxocsie-mass-table-wrap" class="taxocsie-mass-editor__table-wrap" hidden>
-					<table class="widefat striped taxocsie-mass-editor__table">
-						<thead><tr>
-							<th scope="col"><?php esc_html_e( 'Term name', 'taxonomy-csv-import-export' ); ?></th>
-							<th scope="col"><?php esc_html_e( 'Slug', 'taxonomy-csv-import-export' ); ?></th>
-							<th scope="col"><?php esc_html_e( 'Parent', 'taxonomy-csv-import-export' ); ?></th>
-							<th scope="col"><?php esc_html_e( 'Count', 'taxonomy-csv-import-export' ); ?></th>
-							<th scope="col"><span class="screen-reader-text"><?php esc_html_e( 'Status', 'taxonomy-csv-import-export' ); ?></span></th>
-						</tr></thead>
-						<tbody id="taxocsie-mass-rows"></tbody>
-					</table>
-				</div>
-
-				<div id="taxocsie-mass-footer" class="taxocsie-mass-editor__footer" hidden>
-				<span class="taxocsie-mass-editor__footer-hint"><?php esc_html_e( 'Changes on other pages stay queued until you save.', 'taxonomy-csv-import-export' ); ?></span>
-					<button type="button" id="taxocsie-mass-save" class="button button-primary" disabled>
-						<span class="dashicons dashicons-saved" aria-hidden="true"></span><?php esc_html_e( 'Save changes', 'taxonomy-csv-import-export' ); ?>
-					</button>
+				<div id="taxocsie-mass-footer" class="taxocsie-manager-bar">
+					<span id="taxocsie-mass-changes" class="taxocsie-manager-bar__note" role="status"><?php esc_html_e( 'No changes yet. Type in any cell to edit.', 'taxonomy-csv-import-export' ); ?></span>
+					<button type="button" id="taxocsie-mass-discard" class="dm-button" disabled><?php esc_html_e( 'Discard', 'taxonomy-csv-import-export' ); ?></button>
+					<button type="button" id="taxocsie-mass-save" class="dm-button dm-button--primary" disabled><?php esc_html_e( 'Save changes', 'taxonomy-csv-import-export' ); ?></button>
 				</div>
 			</div>
 
-			<div id="taxocsie-order-panel" role="tabpanel" aria-labelledby="taxocsie-tab-order" class="taxocsie-manager-panel taxocsie-panel taxocsie-order-panel tw-mt-4"<?php echo ! $has_initial_action || 'order' !== $default_mode ? ' style="display:none;"' : ''; ?>>
-				<div class="tw-flex tw-items-center tw-gap-3 tw-border-b tw-border-slate-100 tw-bg-slate-50/80 tw-px-6 tw-py-5 sm:tw-px-8">
-					<span class="dashicons dashicons-sort tw-text-brand-700" aria-hidden="true"></span>
-					<div><h2 class="tw-m-0 tw-text-base tw-font-bold"><?php esc_html_e( 'Taxonomy Order', 'taxonomy-csv-import-export' ); ?></h2><p class="tw-m-0 tw-mt-1 tw-text-sm tw-text-slate-500"><?php esc_html_e( 'Order one parent group at a time. Drag terms or use the arrow buttons; parent relationships stay unchanged.', 'taxonomy-csv-import-export' ); ?></p></div>
-				</div>
+			<div id="taxocsie-order-panel" role="tabpanel" aria-labelledby="taxocsie-tab-order" class="taxocsie-manager-panel"<?php echo 'order' !== $default_mode ? ' hidden' : ''; ?>>
+				<div class="taxocsie-manager-card">
 				<?php if ( $term_ordering_available ) : ?>
-					<div class="taxocsie-order-controls">
-						<select id="taxocsie-order-taxonomy"><option value=""><?php esc_html_e( 'Select taxonomy', 'taxonomy-csv-import-export' ); ?></option>
-						<?php
-						foreach ( Settings::visible_ordering_taxonomies( $taxonomies ) as $taxonomy ) :
-							?>
-							<option value="<?php echo esc_attr( $taxonomy->name ); ?>"><?php echo esc_html( $taxonomy->label ); ?></option><?php endforeach; ?></select>
-						<button type="button" id="taxocsie-order-load" class="button button-primary"><?php esc_html_e( 'Load terms', 'taxonomy-csv-import-export' ); ?></button>
+					<div class="taxocsie-manager-card__head">
+						<div class="taxocsie-order-title">
+							<label class="taxocsie-manager-card__title" for="taxocsie-order-taxonomy"><?php esc_html_e( 'Set the order of', 'taxonomy-csv-import-export' ); ?></label>
+							<select id="taxocsie-order-taxonomy">
+								<?php foreach ( Settings::visible_ordering_taxonomies( $taxonomies ) as $taxonomy ) : ?>
+									<option value="<?php echo esc_attr( $taxonomy->name ); ?>"><?php echo esc_html( $taxonomy->label . ' (' . $taxonomy->name . ')' ); ?></option>
+								<?php endforeach; ?>
+							</select>
+						</div>
+						<span class="taxocsie-manager-pro"><?php esc_html_e( 'PRO', 'taxonomy-csv-import-export' ); ?></span>
 					</div>
-					<p id="taxocsie-order-status" class="taxocsie-order-status" role="status"><?php esc_html_e( 'Choose a taxonomy to start ordering.', 'taxonomy-csv-import-export' ); ?></p>
-					<div id="taxocsie-order-navigation" class="taxocsie-order-navigation" hidden>
+					<div id="taxocsie-order-navigation" hidden>
+						<p class="taxocsie-manager-muted"><?php esc_html_e( 'Drag a row, use the arrows, or type a position. Child terms move with their parent.', 'taxonomy-csv-import-export' ); ?></p>
 						<nav id="taxocsie-order-breadcrumbs" class="taxocsie-order-breadcrumbs" aria-label="<?php esc_attr_e( 'Term hierarchy', 'taxonomy-csv-import-export' ); ?>"></nav>
-						<p><?php esc_html_e( 'Drag to reorder this page. Use arrows or enter a position to move across pages. Open children to order direct child terms.', 'taxonomy-csv-import-export' ); ?></p>
 					</div>
 					<ul id="taxocsie-order-list" class="taxocsie-order-list" hidden></ul>
-					<p id="taxocsie-order-empty" class="taxocsie-order-empty" hidden><?php esc_html_e( 'No terms in this group yet. Return to the previous level or choose another taxonomy.', 'taxonomy-csv-import-export' ); ?></p>
-					<div id="taxocsie-order-pagination" class="taxocsie-order-pagination" hidden><button type="button" id="taxocsie-order-prev" class="button"><?php esc_html_e( 'Previous', 'taxonomy-csv-import-export' ); ?></button><span id="taxocsie-order-page-label"></span><button type="button" id="taxocsie-order-next" class="button"><?php esc_html_e( 'Next', 'taxonomy-csv-import-export' ); ?></button></div>
-					<div id="taxocsie-order-footer" class="taxocsie-order-footer" hidden>
-						<label><input type="checkbox" id="taxocsie-order-frontend"> <?php esc_html_e( 'Use this custom order for frontend term queries', 'taxonomy-csv-import-export' ); ?></label>
-						<button type="button" id="taxocsie-order-save" class="button button-primary"><?php esc_html_e( 'Save order', 'taxonomy-csv-import-export' ); ?></button>
-					</div>
+					<p id="taxocsie-order-empty" class="taxocsie-manager-empty" hidden><?php esc_html_e( 'No terms in this group yet. Return to the previous level or choose another taxonomy.', 'taxonomy-csv-import-export' ); ?></p>
+					<div id="taxocsie-order-pagination" class="taxocsie-manager-pager" hidden><button type="button" id="taxocsie-order-prev" class="dm-button"><?php esc_html_e( 'Previous', 'taxonomy-csv-import-export' ); ?></button><span id="taxocsie-order-page-label"></span><button type="button" id="taxocsie-order-next" class="dm-button"><?php esc_html_e( 'Next', 'taxonomy-csv-import-export' ); ?></button></div>
 				<?php else : ?>
-					<div class="taxocsie-order-locked"><span class="dashicons dashicons-lock" aria-hidden="true"></span><h3><?php esc_html_e( 'Taxonomy ordering is a Pro feature', 'taxonomy-csv-import-export' ); ?></h3><p><?php esc_html_e( 'Activate Pro to save drag-and-drop term order and optionally apply it on the frontend.', 'taxonomy-csv-import-export' ); ?></p><a class="button button-primary" href="<?php echo esc_url( $upgrade_url ); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'View Pro options', 'taxonomy-csv-import-export' ); ?></a></div>
+					<div class="taxocsie-order-locked"><span class="dashicons dashicons-lock" aria-hidden="true"></span><h2><?php esc_html_e( 'Taxonomy ordering is a Pro feature', 'taxonomy-csv-import-export' ); ?></h2><p><?php esc_html_e( 'Activate Pro to save drag-and-drop term order and optionally apply it on the frontend.', 'taxonomy-csv-import-export' ); ?></p><a class="dm-button dm-button--primary" href="<?php echo esc_url( $upgrade_url ); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'View Pro options', 'taxonomy-csv-import-export' ); ?></a></div>
+				<?php endif; ?>
+				</div>
+				<?php if ( $term_ordering_available ) : ?>
+					<div id="taxocsie-order-footer" class="taxocsie-manager-bar">
+						<span id="taxocsie-order-status" class="taxocsie-manager-bar__note" role="status"></span>
+						<label class="taxocsie-manager-check"><input type="checkbox" id="taxocsie-order-frontend"> <span><?php esc_html_e( 'Use this order on the site', 'taxonomy-csv-import-export' ); ?></span></label>
+						<button type="button" id="taxocsie-order-sort" class="dm-button" disabled><?php esc_html_e( 'Sort A to Z', 'taxonomy-csv-import-export' ); ?></button>
+						<button type="button" id="taxocsie-order-save" class="dm-button dm-button--primary" disabled><?php esc_html_e( 'Save order', 'taxonomy-csv-import-export' ); ?></button>
+					</div>
 				<?php endif; ?>
 			</div>
 
 			<?php $this->render_users_manager_panel( $default_mode, $default_user_action ); ?>
 		</div>
 
+		<?php
+	}
+
+	/** One tab button of the Data Manager header. */
+	private function render_manager_tab( string $section, string $tab, string $panel, string $label, bool $active, bool $focusable ): void {
+		printf(
+			'<button type="button" id="taxocsie-tab-%1$s" class="taxocsie-manager-action%2$s" data-manager-section="%3$s" data-action="%4$s" data-panel="%5$s" role="tab" aria-controls="%5$s" aria-selected="%6$s" tabindex="%7$s">%8$s</button>',
+			esc_attr( 'users' === $section ? 'user-' . $tab : $tab ),
+			$active ? ' is-active' : '',
+			esc_attr( $section ),
+			esc_attr( $tab ),
+			esc_attr( $panel ),
+			$active ? 'true' : 'false',
+			$focusable ? '0' : '-1',
+			esc_html( $label )
+		);
+	}
+
+	/** Counts of the "Check" step, filled by the import check request. */
+	private function render_import_check( string $id, string $new_label ): void {
+		$tiles = array(
+			'new'     => $new_label,
+			'updated' => __( 'will be updated', 'taxonomy-csv-import-export' ),
+			'skipped' => __( 'will be skipped', 'taxonomy-csv-import-export' ),
+		);
+		?>
+		<div id="<?php echo esc_attr( $id ); ?>" class="taxocsie-import-check">
+			<div class="taxocsie-import-tiles taxocsie-import-tiles--check" hidden>
+				<?php foreach ( $tiles as $key => $label ) : ?>
+					<div class="taxocsie-import-tile taxocsie-import-tile--<?php echo esc_attr( $key ); ?>"><strong data-check="<?php echo esc_attr( $key ); ?>">0</strong><span><?php echo esc_html( $label ); ?></span></div>
+				<?php endforeach; ?>
+			</div>
+			<p class="taxocsie-import-check__note taxocsie-manager-muted" role="status" hidden></p>
+		</div>
+		<?php
+	}
+
+	/** File format choices shared by term export and import. */
+	private function render_format_options( bool $premium_available, string $csv_label ): void {
+		?>
+		<option value="csv"><?php echo esc_html( $csv_label ); ?></option>
+		<option value="xlsx" <?php disabled( ! $premium_available ); ?>><?php echo esc_html( $premium_available ? __( 'Excel (.xlsx)', 'taxonomy-csv-import-export' ) : __( 'Excel (.xlsx) — Pro', 'taxonomy-csv-import-export' ) ); ?></option>
+		<option value="json" <?php disabled( ! $premium_available ); ?>><?php echo esc_html( $premium_available ? __( 'JSON (.json)', 'taxonomy-csv-import-export' ) : __( 'JSON (.json) — Pro', 'taxonomy-csv-import-export' ) ); ?></option>
+		<?php
+	}
+
+	/** Result of the CSV import that just redirected back here. */
+	private function render_import_results(): void {
+		$csv_data     = get_transient( 'taxoscie_csv_data' );
+		$skipped_data = get_transient( 'taxoscie_csv_skipped' );
+		$has_images   = (bool) get_transient( 'taxoscie_csv_has_images' );
+		$image_errors = get_transient( 'taxoscie_csv_image_errors' );
+		$has_links    = (bool) get_transient( 'taxoscie_csv_has_custom_links' );
+		$has_icons    = (bool) get_transient( 'taxoscie_csv_has_icons' );
+		$link_errors  = get_transient( 'taxoscie_csv_link_errors' );
+		$field_errors = get_transient( 'taxoscie_csv_field_errors' );
+		$field_saved  = (int) get_transient( 'taxoscie_csv_field_saved' );
+		$extra_heads  = get_transient( 'taxoscie_csv_extra_columns' );
+		$extra_heads  = is_array( $extra_heads ) ? $extra_heads : array();
+
+		$csv_data     = is_array( $csv_data ) ? $csv_data : array();
+		$skipped_data = is_array( $skipped_data ) ? $skipped_data : array();
+		$image_errors = is_array( $image_errors ) ? $image_errors : array();
+		$link_errors  = is_array( $link_errors ) ? $link_errors : array();
+		$field_errors = is_array( $field_errors ) ? $field_errors : array();
+
+		$imported_count = count( $csv_data );
+		$skipped_count  = count( $skipped_data );
+		?>
+		<section class="taxocsie-manager-card taxocsie-import-results">
+			<h2><?php esc_html_e( 'Import finished', 'taxonomy-csv-import-export' ); ?></h2>
+			<div class="taxocsie-import-tiles">
+				<div class="taxocsie-import-tile taxocsie-import-tile--new"><strong><?php echo esc_html( number_format_i18n( $imported_count ) ); ?></strong><span><?php esc_html_e( 'new terms', 'taxonomy-csv-import-export' ); ?></span></div>
+				<div class="taxocsie-import-tile taxocsie-import-tile--skipped"><strong><?php echo esc_html( number_format_i18n( $skipped_count ) ); ?></strong><span><?php esc_html_e( 'skipped: already exist or could not be imported', 'taxonomy-csv-import-export' ); ?></span></div>
+			</div>
+
+			<div class="notice notice-success taxocsie-panel__notice">
+				<p>
+					<?php
+					printf(
+						/* translators: 1: imported count, 2: skipped count. */
+						esc_html__(
+							'Import finished: %1$d new term(s) created; %2$d existing or invalid term(s) skipped.',
+							'taxonomy-csv-import-export'
+						),
+						esc_html( $imported_count ),
+						esc_html( $skipped_count )
+					);
+					?>
+				</p>
+			</div>
+
+			<?php if ( ! empty( $image_errors ) ) : ?>
+				<div class="notice notice-warning taxocsie-panel__notice">
+					<p><strong><?php esc_html_e( 'Some terms were imported, but their images could not be generated:', 'taxonomy-csv-import-export' ); ?></strong></p>
+					<ul>
+						<?php foreach ( $image_errors as $image_error ) : ?>
+							<li><?php echo esc_html( ( $image_error['term'] ?? '' ) . ': ' . ( $image_error['message'] ?? '' ) ); ?></li>
+						<?php endforeach; ?>
+					</ul>
+				</div>
+			<?php endif; ?>
+
+			<?php if ( $field_saved > 0 ) : ?>
+				<div class="notice notice-info taxocsie-panel__notice">
+					<p>
+						<?php
+						printf(
+							/* translators: %d: number of saved custom field values. */
+							esc_html__( 'Custom field values saved: %d.', 'taxonomy-csv-import-export' ),
+							esc_html( $field_saved )
+						);
+						?>
+					</p>
+				</div>
+			<?php endif; ?>
+
+			<?php if ( ! empty( $field_errors ) ) : ?>
+				<div class="notice notice-warning taxocsie-panel__notice">
+					<strong><?php esc_html_e( 'Some terms were imported, but these custom field values were rejected:', 'taxonomy-csv-import-export' ); ?></strong>
+					<?php
+					// The notice becomes a toast showing only its first paragraph, so keep the details together there.
+					$field_error_lines = array_map(
+						static function ( $field_error ) {
+							return ( $field_error['term'] ?? '' ) . ' - ' . ( $field_error['message'] ?? '' );
+						},
+						array_slice( $field_errors, 0, 5 )
+					);
+					$field_error_more  = count( $field_errors ) - count( $field_error_lines );
+					?>
+					<p>
+						<?php
+						echo esc_html( implode( '; ', $field_error_lines ) );
+						if ( $field_error_more > 0 ) {
+							/* translators: %d: number of further rejected values. */
+							echo esc_html( ' ' . sprintf( __( '(+%d more)', 'taxonomy-csv-import-export' ), $field_error_more ) );
+						}
+						?>
+					</p>
+				</div>
+			<?php endif; ?>
+
+			<?php if ( ! empty( $link_errors ) ) : ?>
+				<div class="notice notice-warning taxocsie-panel__notice">
+					<p><strong><?php esc_html_e( 'Some terms were imported, but their custom links were rejected:', 'taxonomy-csv-import-export' ); ?></strong></p>
+					<ul>
+						<?php foreach ( $link_errors as $link_error ) : ?>
+							<li><?php echo esc_html( ( $link_error['term'] ?? '' ) . ': ' . ( $link_error['message'] ?? '' ) ); ?></li>
+						<?php endforeach; ?>
+					</ul>
+				</div>
+			<?php endif; ?>
+
+			<?php if ( ! empty( $csv_data ) ) : ?>
+
+				<h3 class="taxocsie-result__title">
+					<?php
+					printf(
+						/* translators: %d: imported count. */
+						esc_html__(
+							'Imported Terms (%d)',
+							'taxonomy-csv-import-export'
+						),
+						esc_html( $imported_count )
+					);
+					?>
+				</h3>
+
+				<div class="taxocsie-panel__tablewrap">
+					<table class="widefat striped taxocsie-panel__table taxocsie-enhanced-table">
+						<thead>
+							<tr>
+								<th>
+									<?php esc_html_e( 'Title', 'taxonomy-csv-import-export' ); ?>
+								</th>
+								<th>
+									<?php esc_html_e( 'Slug', 'taxonomy-csv-import-export' ); ?>
+								</th>
+								<th>
+									<?php esc_html_e( 'Description', 'taxonomy-csv-import-export' ); ?>
+								</th>
+								<th>
+									<?php esc_html_e( 'Parent Slug', 'taxonomy-csv-import-export' ); ?>
+								</th>
+								<?php if ( $has_links ) : ?>
+									<th><?php esc_html_e( 'Custom Link', 'taxonomy-csv-import-export' ); ?></th>
+								<?php endif; ?>
+								<?php if ( $has_icons ) : ?>
+									<th><?php esc_html_e( 'Icon', 'taxonomy-csv-import-export' ); ?></th>
+								<?php endif; ?>
+								<?php if ( $has_images ) : ?>
+									<th><?php esc_html_e( 'Image Source', 'taxonomy-csv-import-export' ); ?></th>
+								<?php endif; ?>
+								<?php foreach ( $extra_heads as $extra_head ) : ?>
+									<th><?php echo esc_html( $extra_head ); ?></th>
+								<?php endforeach; ?>
+							</tr>
+						</thead>
+
+						<tbody>
+							<?php foreach ( $csv_data as $row ) : ?>
+								<tr>
+									<?php foreach ( $row as $cell ) : ?>
+										<td>
+											<?php
+											echo esc_html(
+												html_entity_decode( $cell )
+											);
+											?>
+										</td>
+									<?php endforeach; ?>
+								</tr>
+							<?php endforeach; ?>
+						</tbody>
+					</table>
+				</div>
+
+			<?php endif; ?>
+
+			<?php if ( ! empty( $skipped_data ) ) : ?>
+
+				<div class="notice notice-warning taxocsie-panel__notice">
+					<p>
+						<?php
+						printf(
+							/* translators: %d: skipped count. */
+							esc_html__(
+								'%d term(s) were skipped because they already exist or could not be imported.',
+								'taxonomy-csv-import-export'
+							),
+							esc_html( $skipped_count )
+						);
+						?>
+					</p>
+				</div>
+
+				<h3 class="taxocsie-result__title taxocsie-result__title--skipped">
+					<?php
+					printf(
+						/* translators: %d: skipped count. */
+						esc_html__(
+							'Skipped Terms (%d)',
+							'taxonomy-csv-import-export'
+						),
+						esc_html( $skipped_count )
+					);
+					?>
+				</h3>
+
+				<div class="taxocsie-panel__tablewrap">
+					<table class="widefat striped taxocsie-panel__table taxocsie-panel__table--skipped taxocsie-enhanced-table">
+						<thead>
+							<tr>
+								<th>
+									<?php esc_html_e( 'Title', 'taxonomy-csv-import-export' ); ?>
+								</th>
+								<th>
+									<?php esc_html_e( 'Slug', 'taxonomy-csv-import-export' ); ?>
+								</th>
+								<th>
+									<?php esc_html_e( 'Description', 'taxonomy-csv-import-export' ); ?>
+								</th>
+								<th>
+									<?php esc_html_e( 'Parent Slug', 'taxonomy-csv-import-export' ); ?>
+								</th>
+								<?php if ( $has_links ) : ?>
+									<th><?php esc_html_e( 'Custom Link', 'taxonomy-csv-import-export' ); ?></th>
+								<?php endif; ?>
+								<?php if ( $has_icons ) : ?>
+									<th><?php esc_html_e( 'Icon', 'taxonomy-csv-import-export' ); ?></th>
+								<?php endif; ?>
+								<?php if ( $has_images ) : ?>
+									<th><?php esc_html_e( 'Image Source', 'taxonomy-csv-import-export' ); ?></th>
+								<?php endif; ?>
+								<?php foreach ( $extra_heads as $extra_head ) : ?>
+									<th><?php echo esc_html( $extra_head ); ?></th>
+								<?php endforeach; ?>
+							</tr>
+						</thead>
+
+						<tbody>
+							<?php foreach ( $skipped_data as $row ) : ?>
+								<tr>
+									<?php foreach ( $row as $cell ) : ?>
+										<td>
+											<?php
+											echo esc_html(
+												html_entity_decode( $cell )
+											);
+											?>
+										</td>
+									<?php endforeach; ?>
+								</tr>
+							<?php endforeach; ?>
+						</tbody>
+					</table>
+				</div>
+
+			<?php endif; ?>
+		</section>
 		<?php
 	}
 
@@ -1441,17 +1350,21 @@ class Menu {
 		$recent_imports = array_slice( ImportHistory::recent(), 0, 5 );
 		$date_format    = get_option( 'date_format' ) . ' ' . get_option( 'time_format' );
 		?>
-		<div class="taxocsie-wrap taxocsie-dashboard">
-			<header class="taxocsie-dashboard__header">
-				<div>
-					<h1 class="taxocsie-dashboard__title"><?php esc_html_e( 'Dashboard', 'taxonomy-csv-import-export' ); ?></h1>
-					<p class="taxocsie-dashboard__subtitle"><?php esc_html_e( 'Import, export, and organize the taxonomy terms on this site.', 'taxonomy-csv-import-export' ); ?></p>
-				</div>
-				<div class="taxocsie-dashboard__header-actions">
-					<a class="taxocsie-dashboard__button" href="<?php echo esc_url( $export_url ); ?>"><span class="dashicons dashicons-download" aria-hidden="true"></span><?php esc_html_e( 'Export terms', 'taxonomy-csv-import-export' ); ?></a>
-					<a class="taxocsie-dashboard__button taxocsie-dashboard__button--primary" href="<?php echo esc_url( $import_url ); ?>"><span class="dashicons dashicons-upload" aria-hidden="true"></span><?php esc_html_e( 'Import CSV', 'taxonomy-csv-import-export' ); ?></a>
-				</div>
-			</header>
+		<div class="taxocsie-wrap taxocsie-ui taxocsie-dashboard">
+			<?php
+			AdminPage::header(
+				array(
+					'title'       => __( 'Dashboard', 'taxonomy-csv-import-export' ),
+					'description' => __( 'Import, export, and organize the taxonomy terms on this site.', 'taxonomy-csv-import-export' ),
+					'actions'     => static function () use ( $export_url, $import_url ) {
+						?>
+						<a class="button" href="<?php echo esc_url( $export_url ); ?>"><?php esc_html_e( 'Export terms', 'taxonomy-csv-import-export' ); ?></a>
+						<a class="button button-primary" href="<?php echo esc_url( $import_url ); ?>"><?php esc_html_e( 'Import CSV', 'taxonomy-csv-import-export' ); ?></a>
+						<?php
+					},
+				)
+			);
+			?>
 
 			<?php OnboardingChecklist::render( $stats, $import_url, $export_url ); ?>
 
@@ -1826,9 +1739,22 @@ class Menu {
 			'restore_failed'           => __( 'WordPress could not recreate the term. Nothing was changed.', 'taxonomy-csv-import-export' ),
 		);
 		?>
-		<div class="taxocsie-wrap taxocsie-all-terms tw-py-6 tw-pr-5">
-			<div class="taxocsie-help-strip" role="note"><strong><?php esc_html_e( 'Looking for a category?', 'taxonomy-csv-import-export' ); ?></strong><span><?php esc_html_e( 'Choose Categories in the taxonomy filter. Use Edit on a row for its name, slug or description; use Advanced edit for its parent.', 'taxonomy-csv-import-export' ); ?></span></div>
-			<p><a class="button" href="<?php echo esc_url( admin_url( 'admin.php?page=' . TAXOCSIE_PLUGIN_SLUG . '-unused' ) ); ?>"><?php esc_html_e( 'Review unused terms', 'taxonomy-csv-import-export' ); ?></a> <a class="button" href="<?php echo esc_url( admin_url( 'admin.php?page=' . TAXOCSIE_PLUGIN_SLUG . '-redirects' ) ); ?>"><?php esc_html_e( 'View term redirects', 'taxonomy-csv-import-export' ); ?></a></p>
+		<div class="taxocsie-wrap taxocsie-ui taxocsie-all-terms">
+			<?php
+			AdminPage::header(
+				array(
+					'title'       => __( 'All Terms', 'taxonomy-csv-import-export' ),
+					'description' => __( 'Every term from every taxonomy in one list.', 'taxonomy-csv-import-export' ),
+					'actions'     => static function () {
+						?>
+						<a class="button" href="<?php echo esc_url( admin_url( 'admin.php?page=' . TAXOCSIE_PLUGIN_SLUG . '-unused' ) ); ?>"><?php esc_html_e( 'Review unused terms', 'taxonomy-csv-import-export' ); ?></a>
+						<a class="button" href="<?php echo esc_url( admin_url( 'admin.php?page=' . TAXOCSIE_PLUGIN_SLUG . '-redirects' ) ); ?>"><?php esc_html_e( 'View term redirects', 'taxonomy-csv-import-export' ); ?></a>
+						<a class="button button-primary" href="<?php echo esc_url( admin_url( 'admin.php?page=' . TAXOCSIE_PLUGIN_SLUG . '-create' ) ); ?>"><?php esc_html_e( 'Add term', 'taxonomy-csv-import-export' ); ?></a>
+						<?php
+					},
+				)
+			);
+			?>
 			<?php if ( isset( $messages[ $notice ] ) ) : ?>
 				<div class="notice <?php echo esc_attr( in_array( $notice, array( 'updated', 'deleted', 'bulk_deleted', 'term_restored' ), true ) ? 'notice-success' : 'notice-error' ); ?> is-dismissible"><p><?php echo esc_html( $messages[ $notice ] ); ?>
 				<?php
@@ -2121,39 +2047,38 @@ class Menu {
 		$access      = class_exists( 'TaxoCSIE\\Premium\\PremiumAccess' ) ? new \TaxoCSIE\Premium\PremiumAccess() : null;
 		$upgrade_url = Freemius::get_upgrade_url();
 		?>
-		<div class="taxocsie-wrap taxocsie-addons-page">
+		<div class="taxocsie-wrap taxocsie-ui taxocsie-addons-page">
+			<?php
+			AdminPage::header(
+				array(
+					'title'       => __( 'Add-ons', 'taxonomy-csv-import-export' ),
+					'description' => __( 'Turn on only what you use. The menu shows only those.', 'taxonomy-csv-import-export' ),
+					'actions'     => static function () use ( $addons ): void {
+						if ( empty( $addons ) ) {
+							return;
+						}
+						?>
+						<div class="taxocsie-addons-search" data-addon-search hidden>
+							<label class="screen-reader-text" for="taxocsie-addon-search"><?php esc_html_e( 'Search add-ons', 'taxonomy-csv-import-export' ); ?></label>
+							<input type="search" id="taxocsie-addon-search" placeholder="<?php esc_attr_e( 'Search add-ons', 'taxonomy-csv-import-export' ); ?>" autocomplete="off" aria-controls="taxocsie-addons-grid">
+						</div>
+						<?php
+					},
+				)
+			);
+			?>
 			<?php if ( isset( $_GET['updated'] ) && '1' === sanitize_text_field( wp_unslash( $_GET['updated'] ) ) ) : ?>
 				<div class="notice notice-success is-dismissible"><p><?php esc_html_e( 'Add-on setting saved.', 'taxonomy-csv-import-export' ); ?></p></div>
 			<?php endif; ?>
 
-			<section class="taxocsie-addons-catalog tw-overflow-hidden tw-rounded-2xl tw-border tw-border-slate-200 tw-bg-white tw-shadow-soft" aria-labelledby="taxocsie-addons-title">
-				<div class="taxocsie-addons-catalog__header tw-flex tw-items-center tw-justify-between tw-gap-4 tw-border-b tw-border-slate-100 tw-bg-slate-50/80">
-					<div>
-						<h2 id="taxocsie-addons-title" class="tw-m-0 tw-text-base tw-font-bold tw-text-slate-900"><?php esc_html_e( 'Add-on catalog', 'taxonomy-csv-import-export' ); ?></h2>
-						<p class="tw-m-0 tw-mt-1 tw-text-sm tw-text-slate-500"><?php esc_html_e( 'Read each add-on\'s documentation or open an available tool from its card.', 'taxonomy-csv-import-export' ); ?></p>
-					</div>
-					<div class="taxocsie-addons-catalog__tools">
-						<?php if ( ! empty( $addons ) ) : ?>
-							<div class="taxocsie-addons-search" data-addon-search hidden>
-								<span class="dashicons dashicons-search" aria-hidden="true"></span>
-								<label class="screen-reader-text" for="taxocsie-addon-search"><?php esc_html_e( 'Search add-ons', 'taxonomy-csv-import-export' ); ?></label>
-								<input type="search" id="taxocsie-addon-search" placeholder="<?php esc_attr_e( 'Search add-ons', 'taxonomy-csv-import-export' ); ?>" autocomplete="off" aria-controls="taxocsie-addons-grid">
-							</div>
-						<?php endif; ?>
-					</div>
-				</div>
-
+			<section aria-labelledby="taxocsie-addons-title">
+				<h2 id="taxocsie-addons-title" class="screen-reader-text"><?php esc_html_e( 'Add-on catalog', 'taxonomy-csv-import-export' ); ?></h2>
 				<?php if ( empty( $addons ) ) : ?>
-					<div class="tw-flex tw-flex-col tw-items-center tw-gap-3 tw-p-5 sm:tw-p-6">
-						<span class="tw-flex tw-h-11 tw-w-11 tw-items-center tw-justify-center tw-rounded-xl tw-bg-brand-100 tw-text-brand-700">
-							<span class="dashicons dashicons-admin-plugins tw-text-[22px]" aria-hidden="true"></span>
-						</span>
-						<div>
-							<h3 class="tw-m-0 tw-text-base tw-font-bold tw-text-slate-900"><?php esc_html_e( 'Add-ons are coming soon', 'taxonomy-csv-import-export' ); ?></h3>
-							<p class="tw-m-0 tw-mt-1 tw-text-sm tw-text-slate-500"><?php esc_html_e( 'The catalog is ready and will be populated as add-ons become available.', 'taxonomy-csv-import-export' ); ?></p>
-						</div>
+					<div class="taxocsie-ui-card taxocsie-ui-stack">
+						<h3><?php esc_html_e( 'Add-ons are coming soon', 'taxonomy-csv-import-export' ); ?></h3>
+						<p><?php esc_html_e( 'The catalog is ready and will be populated as add-ons become available.', 'taxonomy-csv-import-export' ); ?></p>
 						<?php if ( ! $has_premium && '' !== $upgrade_url ) : ?>
-							<a class="button button-primary" href="<?php echo esc_url( $upgrade_url ); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'Upgrade to Pro', 'taxonomy-csv-import-export' ); ?></a>
+							<div><a class="button button-primary" href="<?php echo esc_url( $upgrade_url ); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'Upgrade to Pro', 'taxonomy-csv-import-export' ); ?></a></div>
 						<?php endif; ?>
 					</div>
 				<?php else : ?>
@@ -2196,7 +2121,7 @@ class Menu {
 										<span class="taxocsie-addon-feedback tw-text-xs" role="status" aria-live="polite" data-addon-feedback></span>
 									</div>
 								<?php else : ?>
-									<span class="taxocsie-addon-card__pro"><?php esc_html_e( 'Pro', 'taxonomy-csv-import-export' ); ?></span>
+									<span class="taxocsie-action-pro"><?php esc_html_e( 'PRO', 'taxonomy-csv-import-export' ); ?></span>
 								<?php endif; ?>
 								</div>
 								<div class="taxocsie-addon-card__body">
@@ -2229,18 +2154,16 @@ class Menu {
 						<?php endforeach; ?>
 					</div>
 					<p class="screen-reader-text" role="status" aria-live="polite" data-addon-search-status></p>
-					<div class="taxocsie-addons-empty" data-addon-search-empty hidden>
-						<span class="dashicons dashicons-search" aria-hidden="true"></span>
+					<div class="taxocsie-ui-card taxocsie-ui-stack" data-addon-search-empty hidden>
 						<p><strong><?php esc_html_e( 'No add-ons match your search', 'taxonomy-csv-import-export' ); ?></strong></p>
 						<p><?php esc_html_e( 'Try a different word, such as a feature or plugin name.', 'taxonomy-csv-import-export' ); ?></p>
-						<button type="button" class="button" data-addon-search-clear><?php esc_html_e( 'Clear search', 'taxonomy-csv-import-export' ); ?></button>
+						<div><button type="button" class="button" data-addon-search-clear><?php esc_html_e( 'Clear search', 'taxonomy-csv-import-export' ); ?></button></div>
 					</div>
 					<?php if ( '' !== $upgrade_url ) : ?>
-						<div class="taxocsie-addons-catalog__footer">
-							<span class="dashicons dashicons-star-filled" aria-hidden="true"></span>
-							<p><?php esc_html_e( 'Add-ons are part of WP Taxonomy Manager Pro. There is no separate plugin to install.', 'taxonomy-csv-import-export' ); ?></p>
-							<a href="<?php echo esc_url( $upgrade_url ); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'View Pro features', 'taxonomy-csv-import-export' ); ?><span class="dashicons dashicons-arrow-right-alt2" aria-hidden="true"></span></a>
-						</div>
+						<p class="taxocsie-addons-note">
+							<?php esc_html_e( 'Add-ons are part of WP Taxonomy Manager Pro. There is no separate plugin to install.', 'taxonomy-csv-import-export' ); ?>
+							<a href="<?php echo esc_url( $upgrade_url ); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'View Pro features', 'taxonomy-csv-import-export' ); ?></a>
+						</p>
 					<?php endif; ?>
 				<?php endif; ?>
 			</section>
@@ -2331,12 +2254,10 @@ class Menu {
 		$can_install  = current_user_can( 'install_plugins' );
 		$can_activate = current_user_can( 'activate_plugins' );
 		?>
-		<section class="taxocsie-studio tw-overflow-hidden tw-rounded-2xl tw-border tw-border-slate-200 tw-bg-white tw-shadow-soft" aria-labelledby="taxocsie-studio-title">
-			<div class="taxocsie-addons-catalog__header tw-flex tw-items-center tw-justify-between tw-gap-4 tw-border-b tw-border-slate-100 tw-bg-slate-50/80">
-				<div>
-					<h2 id="taxocsie-studio-title" class="tw-m-0 tw-text-base tw-font-bold tw-text-slate-900"><?php esc_html_e( 'More from Auvrenth Studio', 'taxonomy-csv-import-export' ); ?></h2>
-					<p class="tw-m-0 tw-mt-1 tw-text-sm tw-text-slate-500"><?php esc_html_e( 'Separate plugins by the same team. Install only what you need.', 'taxonomy-csv-import-export' ); ?></p>
-				</div>
+		<section aria-labelledby="taxocsie-studio-title">
+			<div class="taxocsie-addons-intro">
+				<h2 id="taxocsie-studio-title"><?php esc_html_e( 'More from Auvrenth Studio', 'taxonomy-csv-import-export' ); ?></h2>
+				<p class="taxocsie-ui-hint"><?php esc_html_e( 'Separate plugins by the same team. Install only what you need.', 'taxonomy-csv-import-export' ); ?></p>
 			</div>
 			<div class="taxocsie-addons-grid">
 				<?php foreach ( $plugins as $plugin ) : ?>
@@ -2375,7 +2296,7 @@ class Menu {
 								</span>
 							<?php endif; ?>
 							<?php if ( '' !== $plugin_file ) : ?>
-								<span class="taxocsie-studio__state<?php echo $is_active ? ' is-active' : ''; ?>"><?php echo esc_html( $is_active ? __( 'Active', 'taxonomy-csv-import-export' ) : __( 'Installed', 'taxonomy-csv-import-export' ) ); ?></span>
+								<span class="taxocsie-ui-pill<?php echo $is_active ? ' is-ok' : ''; ?>"><?php echo esc_html( $is_active ? __( 'Active', 'taxonomy-csv-import-export' ) : __( 'Installed', 'taxonomy-csv-import-export' ) ); ?></span>
 							<?php endif; ?>
 						</div>
 						<div class="taxocsie-addon-card__body">
@@ -2408,7 +2329,15 @@ class Menu {
 			&& \TaxoCSIE\Premium\TermImageManager::is_available();
 		$upgrade_url           = Freemius::get_upgrade_url();
 		?>
-		<div class="taxocsie-wrap taxocsie-create-page">
+		<div class="taxocsie-wrap taxocsie-ui taxocsie-create-page">
+			<?php
+			AdminPage::header(
+				array(
+					'title'       => __( 'Create Term', 'taxonomy-csv-import-export' ),
+					'description' => __( 'Add one category, tag or custom term.', 'taxonomy-csv-import-export' ),
+				)
+			);
+			?>
 			<div class="taxocsie-create-shell">
 
 
@@ -2520,11 +2449,17 @@ class Menu {
 		$post_types       = get_post_types( array( 'public' => true ), 'objects' );
 		$saved_taxonomies = TaxonomyCreator::get_saved();
 		?>
-		<div class="taxocsie-wrap taxocsie-register-page">
+		<div class="taxocsie-wrap taxocsie-ui taxocsie-register-page">
+			<?php
+			AdminPage::header(
+				array(
+					'title'       => __( 'Register Taxonomy', 'taxonomy-csv-import-export' ),
+					'description' => __( 'Creates a new group such as Genres. For a normal category, use Create Term instead.', 'taxonomy-csv-import-export' ),
+				)
+			);
+			?>
 
-			<div class="taxocsie-help-strip" role="note"><strong><?php esc_html_e( 'Need a regular category?', 'taxonomy-csv-import-export' ); ?></strong><span><?php esc_html_e( 'Use Create Term and choose Categories. Register Taxonomy creates an entirely new group, such as Genres.', 'taxonomy-csv-import-export' ); ?></span></div>
-
-			<div class="taxocsie-panel taxocsie-panel--mt taxocsie-register-list" id="taxocsie-reg-panel">
+			<div class="taxocsie-ui-card taxocsie-register-list" id="taxocsie-reg-panel"<?php echo $saved_taxonomies ? '' : ' hidden'; ?>>
 				<div class="taxocsie-register-list__header">
 					<div>
 						<h2><?php esc_html_e( 'Registered taxonomies', 'taxonomy-csv-import-export' ); ?></h2>
@@ -2635,127 +2570,99 @@ class Menu {
 				</div>
 			</div>
 
-			<div class="taxocsie-panel taxocsie-register-card" id="taxocsie-register-card" hidden>
-				<div class="taxocsie-register-card__header">
-					<span class="taxocsie-register-card__icon dashicons dashicons-plus-alt2" aria-hidden="true"></span>
-					<div>
-						<h2 id="taxocsie-register-form-title"><?php esc_html_e( 'New taxonomy', 'taxonomy-csv-import-export' ); ?></h2>
-						<p id="taxocsie-register-form-description"><?php esc_html_e( 'Define its labels, structure, and where it should appear.', 'taxonomy-csv-import-export' ); ?></p>
-					</div>
+			<div class="taxocsie-reg" id="taxocsie-register-card"<?php echo $saved_taxonomies ? ' hidden' : ''; ?>>
+				<div class="taxocsie-reg__intro">
+					<h2 id="taxocsie-register-form-title"><?php esc_html_e( 'New taxonomy', 'taxonomy-csv-import-export' ); ?></h2>
+					<p id="taxocsie-register-form-description"><?php esc_html_e( 'Define its labels, structure, and where it should appear.', 'taxonomy-csv-import-export' ); ?></p>
 				</div>
 
-				<div class="taxocsie-panel__form" id="taxocsie-reg-form">
-
-					<div class="taxocsie-reg-grid">
-						<div class="taxocsie-panel__field">
-							<label class="taxocsie-panel__field-label" for="reg-label">
-								<?php esc_html_e( 'Label (Plural)', 'taxonomy-csv-import-export' ); ?>
-								<span class="taxocsie-required">*</span>
-							</label>
-							<input class="taxocsie-panel__input" type="text" id="reg-label" placeholder="<?php esc_attr_e( 'e.g. Genres', 'taxonomy-csv-import-export' ); ?>">
-						</div>
-
-						<div class="taxocsie-panel__field">
-							<label class="taxocsie-panel__field-label" for="reg-singular">
-								<?php esc_html_e( 'Singular Label', 'taxonomy-csv-import-export' ); ?>
-								<span class="taxocsie-optional"><?php esc_html_e( '(optional)', 'taxonomy-csv-import-export' ); ?></span>
-							</label>
-							<input class="taxocsie-panel__input" type="text" id="reg-singular" placeholder="<?php esc_attr_e( 'e.g. Genre', 'taxonomy-csv-import-export' ); ?>">
-						</div>
-
-						<div class="taxocsie-panel__field">
-							<label class="taxocsie-panel__field-label" for="reg-slug">
-								<?php esc_html_e( 'Slug', 'taxonomy-csv-import-export' ); ?>
-								<span class="taxocsie-required">*</span>
-							</label>
-							<input class="taxocsie-panel__input" type="text" id="reg-slug" placeholder="<?php esc_attr_e( 'e.g. genre', 'taxonomy-csv-import-export' ); ?>">
-							<span class="taxocsie-field-hint"><?php esc_html_e( 'Auto-generated. Lowercase, no spaces.', 'taxonomy-csv-import-export' ); ?></span>
-						</div>
-					</div>
-
-					<div class="taxocsie-panel__field">
-						<label class="taxocsie-panel__field-label" for="reg-description">
-							<?php esc_html_e( 'Description', 'taxonomy-csv-import-export' ); ?>
-							<span class="taxocsie-optional"><?php esc_html_e( '(optional)', 'taxonomy-csv-import-export' ); ?></span>
-						</label>
-						<textarea class="taxocsie-panel__textarea" id="reg-description" rows="3" placeholder="<?php esc_attr_e( 'Describe what this taxonomy is used for…', 'taxonomy-csv-import-export' ); ?>"></textarea>
-					</div>
-
-					<div class="taxocsie-panel__field taxocsie-register-setting">
-						<div class="taxocsie-register-setting__header">
-							<span class="taxocsie-register-setting__icon dashicons dashicons-networking" aria-hidden="true"></span>
-							<div>
-								<p class="taxocsie-panel__field-label" id="taxocsie-taxonomy-type-label">
-									<?php esc_html_e( 'Taxonomy Type', 'taxonomy-csv-import-export' ); ?>
-									<span class="taxocsie-required">*</span>
-								</p>
-								<span class="taxocsie-register-setting__description"><?php esc_html_e( 'Choose how terms are organized.', 'taxonomy-csv-import-export' ); ?></span>
+				<div class="taxocsie-reg__columns" id="taxocsie-reg-form">
+					<div class="taxocsie-reg__main">
+						<section class="taxocsie-ui-card" aria-labelledby="taxocsie-reg-name-title">
+							<h3 id="taxocsie-reg-name-title"><?php esc_html_e( '1. Name it', 'taxonomy-csv-import-export' ); ?></h3>
+							<div class="taxocsie-ui-field">
+								<label for="reg-label"><?php esc_html_e( 'Plural name (required)', 'taxonomy-csv-import-export' ); ?></label>
+								<input type="text" id="reg-label" required placeholder="<?php esc_attr_e( 'e.g. Genres', 'taxonomy-csv-import-export' ); ?>">
 							</div>
-						</div>
-						<div class="taxocsie-type-options" role="radiogroup" aria-labelledby="taxocsie-taxonomy-type-label">
-							<label class="taxocsie-type-option taxocsie-type-option--active">
-								<input type="radio" name="reg-type" value="0" checked>
-								<span class="taxocsie-type-option__icon dashicons dashicons-tag" aria-hidden="true"></span>
-								<span class="taxocsie-type-option__content">
-									<span class="taxocsie-type-option__title"><?php esc_html_e( 'Tags', 'taxonomy-csv-import-export' ); ?></span>
-									<span class="taxocsie-type-option__desc"><?php esc_html_e( 'Flat list of independent terms.', 'taxonomy-csv-import-export' ); ?></span>
-								</span>
-								<span class="taxocsie-type-option__check dashicons dashicons-yes-alt" aria-hidden="true"></span>
-							</label>
-							<label class="taxocsie-type-option">
-								<input type="radio" name="reg-type" value="1">
-								<span class="taxocsie-type-option__icon dashicons dashicons-category" aria-hidden="true"></span>
-								<span class="taxocsie-type-option__content">
-									<span class="taxocsie-type-option__title"><?php esc_html_e( 'Categories', 'taxonomy-csv-import-export' ); ?></span>
-									<span class="taxocsie-type-option__desc"><?php esc_html_e( 'Nested terms with parent relationships.', 'taxonomy-csv-import-export' ); ?></span>
-								</span>
-								<span class="taxocsie-type-option__check dashicons dashicons-yes-alt" aria-hidden="true"></span>
-							</label>
-						</div>
-					</div>
+							<details class="taxocsie-reg__more" id="taxocsie-reg-more">
+								<summary><span><?php esc_html_e( 'Singular name and slug fill in automatically.', 'taxonomy-csv-import-export' ); ?></span> <strong><?php esc_html_e( 'Edit slug and more', 'taxonomy-csv-import-export' ); ?></strong></summary>
+								<div class="taxocsie-reg__pair">
+									<div class="taxocsie-ui-field">
+										<label for="reg-singular"><?php esc_html_e( 'Singular name', 'taxonomy-csv-import-export' ); ?></label>
+										<input type="text" id="reg-singular" placeholder="<?php esc_attr_e( 'e.g. Genre', 'taxonomy-csv-import-export' ); ?>">
+									</div>
+									<div class="taxocsie-ui-field">
+										<label for="reg-slug"><?php esc_html_e( 'Slug', 'taxonomy-csv-import-export' ); ?></label>
+										<input type="text" id="reg-slug" aria-describedby="taxocsie-reg-slug-hint" placeholder="<?php esc_attr_e( 'e.g. genre', 'taxonomy-csv-import-export' ); ?>">
+										<p class="taxocsie-ui-hint" id="taxocsie-reg-slug-hint"><?php esc_html_e( 'Lowercase letters, numbers, hyphens and underscores.', 'taxonomy-csv-import-export' ); ?></p>
+									</div>
+								</div>
+								<div class="taxocsie-ui-field">
+									<label for="reg-description"><?php esc_html_e( 'Description (optional)', 'taxonomy-csv-import-export' ); ?></label>
+									<textarea id="reg-description" rows="3" placeholder="<?php esc_attr_e( 'Describe what this taxonomy is used for…', 'taxonomy-csv-import-export' ); ?>"></textarea>
+								</div>
+							</details>
+						</section>
 
-					<div class="taxocsie-panel__field taxocsie-register-setting">
-						<div class="taxocsie-register-setting__header">
-							<span class="taxocsie-register-setting__icon dashicons dashicons-admin-post" aria-hidden="true"></span>
-							<div>
-								<p class="taxocsie-panel__field-label" id="taxocsie-post-types-label">
-									<?php esc_html_e( 'Attach to Post Types', 'taxonomy-csv-import-export' ); ?>
-									<span class="taxocsie-required">*</span>
-								</p>
-								<span class="taxocsie-register-setting__description"><?php esc_html_e( 'Select where this taxonomy will be available.', 'taxonomy-csv-import-export' ); ?></span>
-							</div>
-						</div>
-						<div class="taxocsie-post-types-grid" role="group" aria-labelledby="taxocsie-post-types-label">
-							<?php
-							foreach ( $post_types as $pt ) :
-								$post_type_icon = 'dashicons-admin-post';
-								if ( 'page' === $pt->name ) {
-									$post_type_icon = 'dashicons-admin-page';
-								} elseif ( 'attachment' === $pt->name ) {
-									$post_type_icon = 'dashicons-format-image';
-								}
-								?>
-								<label class="taxocsie-checkbox-label">
-									<input type="checkbox" class="reg-post-type" value="<?php echo esc_attr( $pt->name ); ?>">
-									<span class="taxocsie-post-type-icon dashicons <?php echo esc_attr( $post_type_icon ); ?>" aria-hidden="true"></span>
-									<span class="taxocsie-post-type-content"><strong><?php echo esc_html( $pt->label ); ?></strong><code><?php echo esc_html( $pt->name ); ?></code></span>
-									<span class="taxocsie-post-type-check dashicons dashicons-yes" aria-hidden="true"></span>
+						<section class="taxocsie-ui-card" aria-labelledby="taxocsie-taxonomy-type-label">
+							<h3 id="taxocsie-taxonomy-type-label"><?php esc_html_e( '2. How are terms organized?', 'taxonomy-csv-import-export' ); ?></h3>
+							<div class="taxocsie-reg__types" role="radiogroup" aria-labelledby="taxocsie-taxonomy-type-label">
+								<label class="taxocsie-ui-choice">
+									<input type="radio" name="reg-type" value="0" checked>
+									<strong><?php esc_html_e( 'Tags', 'taxonomy-csv-import-export' ); ?></strong>
+									<span><?php esc_html_e( 'Flat list', 'taxonomy-csv-import-export' ); ?></span>
 								</label>
+								<label class="taxocsie-ui-choice">
+									<input type="radio" name="reg-type" value="1">
+									<strong><?php esc_html_e( 'Categories', 'taxonomy-csv-import-export' ); ?></strong>
+									<span><?php esc_html_e( 'Parent and child', 'taxonomy-csv-import-export' ); ?></span>
+								</label>
+							</div>
+						</section>
+
+						<section class="taxocsie-ui-card" aria-labelledby="taxocsie-post-types-label">
+							<div class="taxocsie-reg__head">
+								<h3 id="taxocsie-post-types-label"><?php esc_html_e( '3. Where should it appear?', 'taxonomy-csv-import-export' ); ?></h3>
+								<input type="search" id="taxocsie-reg-type-search" aria-label="<?php esc_attr_e( 'Search post types', 'taxonomy-csv-import-export' ); ?>" placeholder="<?php esc_attr_e( 'Search post types', 'taxonomy-csv-import-export' ); ?>">
+							</div>
+							<?php foreach ( self::group_post_types( $post_types ) as $group_label => $group_types ) : ?>
+								<fieldset class="taxocsie-reg__group">
+									<legend><?php echo esc_html( $group_label ); ?></legend>
+									<div class="taxocsie-ui-chips">
+										<?php foreach ( $group_types as $pt ) : ?>
+											<label class="taxocsie-ui-chip" title="<?php echo esc_attr( $pt->name ); ?>">
+												<input type="checkbox" class="reg-post-type" value="<?php echo esc_attr( $pt->name ); ?>">
+												<span><?php echo esc_html( $pt->label ); ?></span>
+											</label>
+										<?php endforeach; ?>
+									</div>
+								</fieldset>
 							<?php endforeach; ?>
+							<p class="taxocsie-ui-hint" id="taxocsie-reg-no-types" role="status" hidden><?php esc_html_e( 'No post types match your search.', 'taxonomy-csv-import-export' ); ?></p>
+						</section>
+					</div>
+
+					<aside class="taxocsie-ui-card taxocsie-reg__preview" aria-labelledby="taxocsie-reg-preview-title">
+						<h3 id="taxocsie-reg-preview-title"><?php esc_html_e( 'Preview', 'taxonomy-csv-import-export' ); ?></h3>
+						<p class="taxocsie-ui-hint"><?php esc_html_e( 'How it shows in the edit screen', 'taxonomy-csv-import-export' ); ?></p>
+						<div class="taxocsie-reg__box">
+							<strong data-reg-preview="label"><?php esc_html_e( 'Genres', 'taxonomy-csv-import-export' ); ?></strong>
+							<div class="taxocsie-reg__sample-tags" data-reg-preview="tags"><span><?php esc_html_e( 'tag one', 'taxonomy-csv-import-export' ); ?></span><span><?php esc_html_e( 'tag two', 'taxonomy-csv-import-export' ); ?></span></div>
+							<ul class="taxocsie-reg__sample-tree" data-reg-preview="tree" hidden><li><?php esc_html_e( 'Parent', 'taxonomy-csv-import-export' ); ?><ul><li><?php esc_html_e( 'Child', 'taxonomy-csv-import-export' ); ?></li></ul></li></ul>
+							<span class="taxocsie-reg__add" data-reg-preview="add"></span>
 						</div>
-					</div>
+						<p><?php esc_html_e( 'Slug:', 'taxonomy-csv-import-export' ); ?> <strong data-reg-preview="slug">—</strong></p>
+						<p><?php esc_html_e( 'Appears on:', 'taxonomy-csv-import-export' ); ?> <strong data-reg-preview="types"><?php esc_html_e( 'nothing selected', 'taxonomy-csv-import-export' ); ?></strong></p>
+					</aside>
+				</div>
 
-					<div class="taxocsie-panel__actions">
-						<div id="taxocsie-reg-feedback" class="taxocsie-reg-feedback" role="status" aria-live="polite" style="display:none;"></div>
-						<button type="button" id="taxocsie-reg-cancel" class="button taxocsie-register-cancel">
-							<?php esc_html_e( 'Cancel', 'taxonomy-csv-import-export' ); ?>
-						</button>
-						<button type="button" id="taxocsie-reg-submit" class="button button-primary taxocsie-panel__btn-submit">
-							<span class="dashicons dashicons-plus-alt2" aria-hidden="true"></span>
-							<span id="taxocsie-reg-submit-label"><?php esc_html_e( 'Register Taxonomy', 'taxonomy-csv-import-export' ); ?></span>
-						</button>
+				<div class="taxocsie-ui-bar">
+					<div class="taxocsie-ui-bar__note">
+						<span id="taxocsie-reg-status" role="status" aria-live="polite"></span>
+						<div id="taxocsie-reg-feedback" class="taxocsie-reg-feedback" role="alert" style="display:none;"></div>
 					</div>
-
+					<button type="button" id="taxocsie-reg-cancel" class="button"><?php esc_html_e( 'Cancel', 'taxonomy-csv-import-export' ); ?></button>
+					<button type="button" id="taxocsie-reg-submit" class="button button-primary"><span id="taxocsie-reg-submit-label"><?php esc_html_e( 'Register Taxonomy', 'taxonomy-csv-import-export' ); ?></span></button>
 				</div>
 			</div>
 
@@ -2763,151 +2670,287 @@ class Menu {
 		<?php
 	}
 
+	/**
+	 * Post types grouped by where they come from, for the Register Taxonomy form.
+	 *
+	 * @param array<string,\WP_Post_Type> $post_types Public post types.
+	 * @return array<string,array<int,\WP_Post_Type>> Group label => post types; empty groups are left out.
+	 */
+	private static function group_post_types( array $post_types ): array {
+		$groups = array(
+			__( 'WordPress', 'taxonomy-csv-import-export' ) => array(),
+			__( 'Store', 'taxonomy-csv-import-export' )   => array(),
+			__( 'Academy', 'taxonomy-csv-import-export' ) => array(),
+			__( 'Other', 'taxonomy-csv-import-export' )   => array(),
+		);
+		$labels = array_keys( $groups );
+		foreach ( $post_types as $post_type ) {
+			if ( $post_type->_builtin ) {
+				$groups[ $labels[0] ][] = $post_type;
+			} elseif ( 'product' === $post_type->name ) {
+				$groups[ $labels[1] ][] = $post_type;
+			} elseif ( 0 === strpos( $post_type->name, 'academy' ) ) {
+				$groups[ $labels[2] ][] = $post_type;
+			} else {
+				$groups[ $labels[3] ][] = $post_type;
+			}
+		}
+		return array_filter( $groups );
+	}
+
 	/* -------------------------------------------------------
-		Users — Import / Export (UNCHANGED)
+		Users — Export / Import / Edit
 	------------------------------------------------------- */
 	private function render_users_manager_panel( string $default_mode, string $default_user_action = 'export' ): void {
-		global $wp_roles;
-		$roles = $wp_roles->get_names();
+		$roles      = wp_roles()->get_names();
+		$can_manage = ManagerUsers::can_manage();
+		// Counting roles reads every account, so very large sites go without the numbers.
+		$user_counts = wp_is_large_user_count() ? null : count_users();
 		?>
-		<div
-			id="taxocsie-users-panel"
-			class="taxocsie-manager-panel tw-mt-4"
-			<?php echo 'users' !== $default_mode ? ' style="display:none;"' : ''; ?>
-		>
-			<div class="taxocsie-user-action-panels">
+		<div id="taxocsie-users-panel" class="taxocsie-manager-panel"<?php echo 'users' !== $default_mode ? ' hidden' : ''; ?>>
 
-				<!-- Export -->
-				<div id="taxocsie-user-export-panel" class="taxocsie-panel taxocsie-user-action-panel tw-overflow-hidden tw-rounded-2xl tw-border tw-border-slate-200 tw-bg-white tw-shadow-soft" role="tabpanel" aria-labelledby="taxocsie-tab-user-export"<?php echo 'export' !== $default_user_action ? ' hidden' : ''; ?>>
-					<div class="tw-flex tw-items-center tw-gap-3 tw-border-b tw-border-slate-100 tw-bg-slate-50/80 tw-px-6 tw-py-5 sm:tw-px-8">
-						<div class="tw-flex tw-h-10 tw-w-10 tw-items-center tw-justify-center tw-rounded-xl tw-bg-brand-100 tw-text-brand-700">
-							<span class="dashicons dashicons-download tw-text-xl" aria-hidden="true"></span>
-						</div>
-						<div>
-							<h2 class="tw-m-0 tw-text-base tw-font-bold tw-text-slate-900"><?php esc_html_e( 'Export Users', 'taxonomy-csv-import-export' ); ?></h2>
-							<p class="tw-m-0 tw-mt-1 tw-text-sm tw-text-slate-500"><?php esc_html_e( 'Download WordPress accounts. The file contains sensitive account data; store it securely.', 'taxonomy-csv-import-export' ); ?></p>
-						</div>
-					</div>
-					<form class="taxocsie-panel__form tw-px-6 tw-py-7 sm:tw-px-8" method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
-						<input type="hidden" name="action" value="taxocsie_export_users">
-						<?php wp_nonce_field( 'taxocsie_export_users', 'taxocsie_export_users_nonce' ); ?>
+			<!-- Export -->
+			<div id="taxocsie-user-export-panel" class="taxocsie-user-action-panel" role="tabpanel" aria-labelledby="taxocsie-tab-user-export"<?php echo 'export' !== $default_user_action ? ' hidden' : ''; ?>>
+				<form id="taxocsie-user-export-form" method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+					<input type="hidden" name="action" value="taxocsie_export_users">
+					<?php wp_nonce_field( 'taxocsie_export_users', 'taxocsie_export_users_nonce' ); ?>
 
-						<div class="taxocsie-panel__field">
-							<p class="taxocsie-panel__field-label">
-								<?php esc_html_e( 'Filter by Role', 'taxonomy-csv-import-export' ); ?>
-								<span class="taxocsie-optional"><?php esc_html_e( '(optional)', 'taxonomy-csv-import-export' ); ?></span>
-							</p>
-							<div class="taxocsie-roles-grid">
-								<?php foreach ( $roles as $key => $label ) : ?>
-									<label class="taxocsie-checkbox-label">
-										<input type="checkbox" name="roles[]" value="<?php echo esc_attr( $key ); ?>">
-										<span><?php echo esc_html( $label ); ?></span>
-									</label>
-								<?php endforeach; ?>
-							</div>
-							<span class="taxocsie-field-hint taxocsie-user-export-hint"><?php esc_html_e( 'Leave all unchecked to export every user.', 'taxonomy-csv-import-export' ); ?></span>
-						</div>
-
-						<div class="taxocsie-panel__field">
-							<p class="taxocsie-panel__field-label"><?php esc_html_e( 'Sensitive data', 'taxonomy-csv-import-export' ); ?></p>
-							<label class="taxocsie-checkbox-label">
-								<input type="checkbox" name="include_passwords" value="1">
-								<span><?php esc_html_e( 'Include password hashes', 'taxonomy-csv-import-export' ); ?></span>
-							</label>
-							<label class="taxocsie-checkbox-label">
+					<div class="taxocsie-manager-columns">
+						<div class="taxocsie-manager-card">
+							<fieldset class="taxocsie-export-sources">
+								<legend class="taxocsie-manager-card__title"><?php esc_html_e( 'Which users do you want to export?', 'taxonomy-csv-import-export' ); ?></legend>
+								<p class="taxocsie-manager-muted"><?php esc_html_e( 'Leave all unchecked to export every user.', 'taxonomy-csv-import-export' ); ?></p>
+								<div class="taxocsie-export-sources__list">
+									<?php foreach ( $roles as $key => $label ) : ?>
+										<label class="taxocsie-export-source">
+											<input type="checkbox" name="roles[]" value="<?php echo esc_attr( $key ); ?>" data-label="<?php echo esc_attr( translate_user_role( $label ) ); ?>">
+											<span class="taxocsie-export-source__name"><?php echo esc_html( translate_user_role( $label ) ); ?></span>
+											<?php if ( null !== $user_counts ) : ?>
+												<span class="taxocsie-export-source__count"><?php echo esc_html( number_format_i18n( $user_counts['avail_roles'][ $key ] ?? 0 ) ); ?></span>
+											<?php endif; ?>
+										</label>
+									<?php endforeach; ?>
+								</div>
+							</fieldset>
+							<label class="taxocsie-manager-check">
 								<input type="checkbox" name="include_meta" value="1">
 								<span><?php esc_html_e( 'Include user meta', 'taxonomy-csv-import-export' ); ?></span>
 							</label>
-							<span class="taxocsie-field-hint"><?php esc_html_e( 'Off by default. Turn on only when moving users to another site, and keep the file private. Without hashes, imported users get a new random password.', 'taxonomy-csv-import-export' ); ?></span>
-						</div>
-
-						<div class="taxocsie-panel__actions">
-							<label class="taxocsie-user-format" for="taxocsie_user_export_format">
-								<span><?php esc_html_e( 'File type', 'taxonomy-csv-import-export' ); ?></span>
+							<label class="taxocsie-manager-check">
+								<input type="checkbox" name="include_passwords" value="1">
+								<span><?php esc_html_e( 'Include password hashes', 'taxonomy-csv-import-export' ); ?></span>
+							</label>
+							<p class="taxocsie-manager-hint"><?php esc_html_e( 'Off by default. Turn on only when moving users to another site, and keep the file private. Without hashes, imported users get a new random password.', 'taxonomy-csv-import-export' ); ?></p>
+							<div class="taxocsie-manager-field">
+								<label for="taxocsie_user_export_format"><?php esc_html_e( 'File format', 'taxonomy-csv-import-export' ); ?></label>
 								<select id="taxocsie_user_export_format" name="user_format">
-									<option value="csv"><?php esc_html_e( 'CSV (.csv)', 'taxonomy-csv-import-export' ); ?></option>
-									<option value="xlsx"><?php esc_html_e( 'Excel (.xlsx)', 'taxonomy-csv-import-export' ); ?></option>
-									<option value="json"><?php esc_html_e( 'JSON (.json)', 'taxonomy-csv-import-export' ); ?></option>
+									<?php $this->render_format_options( true, __( 'CSV (.csv)', 'taxonomy-csv-import-export' ) ); ?>
 								</select>
-							</label>
-							<button type="submit" class="button button-primary taxocsie-panel__btn-submit tw-inline-flex tw-h-11 tw-items-center tw-justify-center tw-rounded-lg tw-border-0 tw-bg-brand-600 tw-px-6 tw-text-sm tw-font-semibold tw-text-white tw-shadow-sm tw-transition hover:tw-bg-brand-700 focus:tw-ring-4 focus:tw-ring-brand-100">
-								<?php esc_html_e( 'Download users', 'taxonomy-csv-import-export' ); ?>
-							</button>
-						</div>
-
-					</form>
-				</div>
-
-				<!-- Import -->
-				<div id="taxocsie-user-import-panel" class="taxocsie-panel taxocsie-user-action-panel tw-overflow-hidden tw-rounded-2xl tw-border tw-border-slate-200 tw-bg-white tw-shadow-soft" role="tabpanel" aria-labelledby="taxocsie-tab-user-import"<?php echo 'import' !== $default_user_action ? ' hidden' : ''; ?>>
-					<div class="tw-flex tw-items-center tw-gap-3 tw-border-b tw-border-slate-100 tw-bg-slate-50/80 tw-px-6 tw-py-5 sm:tw-px-8">
-						<div class="tw-flex tw-h-10 tw-w-10 tw-items-center tw-justify-center tw-rounded-xl tw-bg-cyan-100 tw-text-cyan-700">
-							<span class="dashicons dashicons-upload tw-text-xl" aria-hidden="true"></span>
-						</div>
-						<div>
-							<h2 class="tw-m-0 tw-text-base tw-font-bold tw-text-slate-900"><?php esc_html_e( 'Import Users', 'taxonomy-csv-import-export' ); ?></h2>
-							<p class="tw-m-0 tw-mt-1 tw-text-sm tw-text-slate-500"><?php esc_html_e( 'Create or update WordPress accounts from a user data file. Review roles before importing.', 'taxonomy-csv-import-export' ); ?></p>
-						</div>
-					</div>
-
-					<?php // phpcs:ignore WordPress.Security.NonceVerification.Recommended
-					if ( isset( $_GET['user-imported'] ) && $_GET['user-imported'] === 'success' ) :
-						?>
-						<div class="notice notice-success taxocsie-panel__notice">
-							<p><?php esc_html_e( 'Users imported successfully!', 'taxonomy-csv-import-export' ); ?></p>
-						</div>
-					<?php endif; ?>
-					<?php // phpcs:ignore WordPress.Security.NonceVerification.Recommended
-					if ( isset( $_GET['user-imported'] ) && $_GET['user-imported'] === 'error' ) :
-						?>
-						<div class="notice notice-error taxocsie-panel__notice">
-							<p><?php esc_html_e( 'User import failed. Check the selected file type, file structure, and required user fields, then try again.', 'taxonomy-csv-import-export' ); ?></p>
-						</div>
-					<?php endif; ?>
-
-					<form class="taxocsie-panel__form tw-px-6 tw-py-7 sm:tw-px-8" method="post" enctype="multipart/form-data" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
-						<?php wp_nonce_field( 'taxocsie_import_users_nonce', 'taxocsie_nonce' ); ?>
-
-						<div class="taxocsie-panel__field taxocsie-user-import-field">
-							<label class="taxocsie-panel__field-label" for="taxocsie_import_file">
-								<?php esc_html_e( 'User data file', 'taxonomy-csv-import-export' ); ?>
-								<span class="taxocsie-required">*</span>
-							</label>
-							<div class="taxocsie-user-upload">
-								<div class="taxocsie-user-upload__intro">
-									<span class="taxocsie-user-upload__icon dashicons dashicons-media-spreadsheet" aria-hidden="true"></span>
-									<div>
-										<strong><?php esc_html_e( 'Upload user data', 'taxonomy-csv-import-export' ); ?></strong>
-										<p><?php esc_html_e( 'Choose a CSV, Excel, or JSON file.', 'taxonomy-csv-import-export' ); ?></p>
-									</div>
-								</div>
-								<div class="taxocsie-user-upload__control">
-									<input type="file" id="taxocsie_import_file" name="taxocsie_import_file" accept=".csv,.xlsx,.json,text/csv,application/json,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" aria-describedby="taxocsie-user-import-columns" required>
-									<span class="taxocsie-field-hint" id="taxocsie-user-import-columns"><?php esc_html_e( 'Max 10 MB. Fields: username, email, password_hash, roles, first_name, last_name, meta', 'taxonomy-csv-import-export' ); ?></span>
-								</div>
 							</div>
 						</div>
 
-						<div class="taxocsie-panel__actions">
-							<label class="taxocsie-user-format" for="taxocsie_user_import_format">
-								<span><?php esc_html_e( 'File type', 'taxonomy-csv-import-export' ); ?></span>
-								<select id="taxocsie_user_import_format" name="user_format">
-									<option value="csv"><?php esc_html_e( 'CSV (.csv)', 'taxonomy-csv-import-export' ); ?></option>
-									<option value="xlsx"><?php esc_html_e( 'Excel (.xlsx)', 'taxonomy-csv-import-export' ); ?></option>
-									<option value="json"><?php esc_html_e( 'JSON (.json)', 'taxonomy-csv-import-export' ); ?></option>
-								</select>
-							</label>
-							<button type="submit" name="taxocsie_import_users" class="button button-primary taxocsie-panel__btn-submit tw-inline-flex tw-h-11 tw-items-center tw-justify-center tw-rounded-lg tw-border-0 tw-bg-brand-600 tw-px-6 tw-text-sm tw-font-semibold tw-text-white tw-shadow-sm tw-transition hover:tw-bg-brand-700 focus:tw-ring-4 focus:tw-ring-brand-100">
-								<?php esc_html_e( 'Import Users', 'taxonomy-csv-import-export' ); ?>
-							</button>
-						</div>
+						<?php if ( $can_manage ) : ?>
+							<div class="taxocsie-manager-card taxocsie-export-preview">
+								<div class="taxocsie-manager-card__head">
+									<h2><?php esc_html_e( 'Live preview of your file', 'taxonomy-csv-import-export' ); ?></h2>
+									<span id="taxocsie-user-preview-count" class="taxocsie-manager-muted" role="status"></span>
+								</div>
+								<div class="taxocsie-manager-scroll">
+									<table class="dm-table">
+										<thead><tr>
+											<th scope="col"><?php esc_html_e( 'Name', 'taxonomy-csv-import-export' ); ?></th>
+											<th scope="col"><?php esc_html_e( 'Role', 'taxonomy-csv-import-export' ); ?></th>
+											<th scope="col"><?php esc_html_e( 'Posts', 'taxonomy-csv-import-export' ); ?></th>
+										</tr></thead>
+										<tbody id="taxocsie-user-preview-rows"></tbody>
+									</table>
+								</div>
+							</div>
+						<?php endif; ?>
+					</div>
 
-					</form>
-				</div>
-
+					<div class="taxocsie-manager-bar">
+						<span id="taxocsie-user-export-summary" class="taxocsie-manager-bar__note"></span>
+						<button type="submit" id="taxocsie-user-export-submit" class="dm-button dm-button--primary dm-button--large"><?php esc_html_e( 'Download users', 'taxonomy-csv-import-export' ); ?></button>
+					</div>
+				</form>
 			</div>
 
+			<!-- Import -->
+			<div id="taxocsie-user-import-panel" class="taxocsie-user-action-panel" role="tabpanel" aria-labelledby="taxocsie-tab-user-import"<?php echo 'import' !== $default_user_action ? ' hidden' : ''; ?>>
+				<?php // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+				if ( isset( $_GET['user-imported'] ) && $_GET['user-imported'] === 'success' ) :
+					?>
+					<div class="notice notice-success taxocsie-panel__notice">
+						<p><?php esc_html_e( 'Users imported successfully!', 'taxonomy-csv-import-export' ); ?></p>
+					</div>
+				<?php endif; ?>
+				<?php // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+				if ( isset( $_GET['user-imported'] ) && $_GET['user-imported'] === 'error' ) :
+					?>
+					<div class="notice notice-error taxocsie-panel__notice">
+						<p><?php esc_html_e( 'User import failed. Check the selected file type, file structure, and required user fields, then try again.', 'taxonomy-csv-import-export' ); ?></p>
+					</div>
+				<?php endif; ?>
+
+				<div class="taxocsie-import-steps" aria-label="<?php esc_attr_e( 'Import progress', 'taxonomy-csv-import-export' ); ?>">
+					<button type="button" class="taxocsie-import-step is-active" data-import-step="1" aria-current="step"><?php esc_html_e( '1. Upload', 'taxonomy-csv-import-export' ); ?></button>
+					<button type="button" class="taxocsie-import-step" data-import-step="2"><?php esc_html_e( '2. Match columns', 'taxonomy-csv-import-export' ); ?></button>
+					<button type="button" class="taxocsie-import-step" data-import-step="3"><?php esc_html_e( '3. Check', 'taxonomy-csv-import-export' ); ?></button>
+				</div>
+
+				<form id="taxocsie-user-import-form" class="taxocsie-manager-card taxocsie-import-form" method="post" enctype="multipart/form-data" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+					<?php wp_nonce_field( 'taxocsie_import_users_nonce', 'taxocsie_nonce' ); ?>
+					<input type="hidden" name="taxocsie_import_users" value="1">
+
+					<section class="taxocsie-import-stage is-active" data-import-stage="1" aria-labelledby="taxocsie-user-upload-title">
+						<h2 class="screen-reader-text" id="taxocsie-user-upload-title"><?php esc_html_e( 'Upload your file', 'taxonomy-csv-import-export' ); ?></h2>
+						<div class="taxocsie-manager-field">
+							<label for="taxocsie_user_import_format"><?php esc_html_e( 'File format', 'taxonomy-csv-import-export' ); ?></label>
+							<select id="taxocsie_user_import_format" name="user_format">
+								<?php $this->render_format_options( true, __( 'CSV (.csv)', 'taxonomy-csv-import-export' ) ); ?>
+							</select>
+						</div>
+						<div class="taxocsie-upload-section">
+							<h3><?php esc_html_e( 'Drop your CSV, Excel or JSON file here', 'taxonomy-csv-import-export' ); ?></h3>
+							<input type="file" id="taxocsie_import_file" class="taxocsie-upload-section__input" name="taxocsie_import_file" accept=".csv,.xlsx,.json,text/csv,application/json,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" aria-describedby="taxocsie-user-file-status taxocsie-user-import-columns" required>
+							<label class="dm-button dm-button--primary" for="taxocsie_import_file"><?php esc_html_e( 'Choose file', 'taxonomy-csv-import-export' ); ?></label>
+							<div id="taxocsie-user-file-status" class="taxocsie-file-status" aria-live="polite"></div>
+							<p class="taxocsie-manager-muted" id="taxocsie-user-import-columns"><?php esc_html_e( 'Max 10 MB. A username and an email are required for every user.', 'taxonomy-csv-import-export' ); ?></p>
+						</div>
+						<div class="taxocsie-import-stage__actions">
+							<button type="button" class="dm-button dm-button--primary" data-go-step="2"><?php esc_html_e( 'Continue', 'taxonomy-csv-import-export' ); ?></button>
+						</div>
+					</section>
+
+					<section class="taxocsie-import-stage" data-import-stage="2" aria-labelledby="taxocsie-user-mapper-title" hidden>
+						<div class="taxocsie-manager-card__head">
+							<h2 id="taxocsie-user-mapper-title"><?php esc_html_e( 'We matched your columns. Fix only what is wrong.', 'taxonomy-csv-import-export' ); ?></h2>
+							<span id="taxocsie-user-mapper-status" class="taxocsie-column-mapper__status" role="status"></span>
+						</div>
+						<div class="taxocsie-manager-scroll">
+							<table class="dm-table dm-table--mapper">
+								<thead class="screen-reader-text"><tr><th scope="col"><?php esc_html_e( 'CSV column', 'taxonomy-csv-import-export' ); ?></th><th scope="col"><?php esc_html_e( 'Import as', 'taxonomy-csv-import-export' ); ?></th><th scope="col"><?php esc_html_e( 'Status', 'taxonomy-csv-import-export' ); ?></th></tr></thead>
+								<tbody id="taxocsie-user-mapping-rows"></tbody>
+							</table>
+						</div>
+						<div class="taxocsie-import-stage__actions">
+							<button type="button" class="dm-button" data-go-step="1"><?php esc_html_e( 'Back', 'taxonomy-csv-import-export' ); ?></button>
+							<button type="button" class="dm-button dm-button--primary" data-go-step="3"><?php esc_html_e( 'Continue', 'taxonomy-csv-import-export' ); ?></button>
+						</div>
+					</section>
+
+					<section class="taxocsie-import-stage" data-import-stage="3" aria-labelledby="taxocsie-user-check-title" hidden>
+						<h2 id="taxocsie-user-check-title"><?php esc_html_e( 'Check before importing', 'taxonomy-csv-import-export' ); ?></h2>
+						<dl class="taxocsie-import-review">
+							<div><dt><?php esc_html_e( 'File', 'taxonomy-csv-import-export' ); ?></dt><dd id="taxocsie-user-review-file">&mdash;</dd></div>
+							<div id="taxocsie-user-review-columns-row"><dt><?php esc_html_e( 'Columns to import', 'taxonomy-csv-import-export' ); ?></dt><dd id="taxocsie-user-review-columns">&mdash;</dd></div>
+						</dl>
+						<?php $this->render_import_check( 'taxocsie-user-import-check', __( 'new users', 'taxonomy-csv-import-export' ) ); ?>
+						<p class="taxocsie-manager-hint"><?php esc_html_e( 'Existing users are found by username, then by email. They keep their password and roles. New users without a role you may assign get the default role of this site.', 'taxonomy-csv-import-export' ); ?></p>
+						<div class="taxocsie-import-stage__actions">
+							<button type="button" class="dm-button" data-go-step="2"><?php esc_html_e( 'Back', 'taxonomy-csv-import-export' ); ?></button>
+							<button type="submit" class="dm-button dm-button--primary"><?php esc_html_e( 'Start import', 'taxonomy-csv-import-export' ); ?></button>
+						</div>
+					</section>
+				</form>
+			</div>
+
+			<?php
+			if ( $can_manage ) {
+				$this->render_users_edit_panel( $roles, $user_counts, 'edit' === $default_user_action );
+			}
+			?>
 		</div>
+		<?php
+	}
+
+	/** Inline user editor with bulk actions. */
+	private function render_users_edit_panel( array $roles, ?array $user_counts, bool $active ): void {
+		$can_promote = current_user_can( 'promote_users' );
+		$delete_url  = ManagerUsers::delete_url();
+		?>
+			<!-- Edit -->
+			<div id="taxocsie-user-edit-panel" class="taxocsie-user-action-panel" role="tabpanel" aria-labelledby="taxocsie-tab-user-edit"<?php echo $active ? '' : ' hidden'; ?>>
+				<div class="taxocsie-manager-card">
+					<div class="taxocsie-mass-editor__top">
+						<fieldset class="taxocsie-mass-editor__chips">
+							<legend class="screen-reader-text"><?php esc_html_e( 'Role', 'taxonomy-csv-import-export' ); ?></legend>
+							<label class="taxocsie-mass-chip">
+								<input type="radio" name="taxocsie_users_role" value="" checked>
+								<span><?php esc_html_e( 'All users', 'taxonomy-csv-import-export' ); ?></span>
+							</label>
+							<?php
+							foreach ( $roles as $key => $label ) :
+								// Roles nobody has would only add empty filters.
+								if ( null !== $user_counts && empty( $user_counts['avail_roles'][ $key ] ) ) {
+									continue;
+								}
+								?>
+								<label class="taxocsie-mass-chip">
+									<input type="radio" name="taxocsie_users_role" value="<?php echo esc_attr( $key ); ?>">
+									<span><?php echo esc_html( translate_user_role( $label ) ); ?></span>
+								</label>
+							<?php endforeach; ?>
+						</fieldset>
+						<input type="search" id="taxocsie-users-search" class="taxocsie-mass-search" aria-label="<?php esc_attr_e( 'Search users', 'taxonomy-csv-import-export' ); ?>" placeholder="<?php esc_attr_e( 'Search name, username or email', 'taxonomy-csv-import-export' ); ?>">
+					</div>
+
+					<div id="taxocsie-users-bulk" class="taxocsie-mass-editor__bulk" hidden>
+						<strong><?php esc_html_e( 'Bulk actions', 'taxonomy-csv-import-export' ); ?></strong>
+						<span id="taxocsie-users-bulk-hint" class="taxocsie-mass-hint taxocsie-manager-muted"></span>
+						<?php if ( $can_promote ) : ?>
+							<button type="button" class="dm-button" id="taxocsie-users-role" aria-expanded="false" aria-controls="taxocsie-users-role-form"><?php esc_html_e( 'Change role', 'taxonomy-csv-import-export' ); ?></button>
+						<?php endif; ?>
+						<button type="button" class="dm-button" id="taxocsie-users-reset"><?php esc_html_e( 'Send password reset', 'taxonomy-csv-import-export' ); ?></button>
+						<?php if ( $delete_url ) : ?>
+							<a class="dm-button" id="taxocsie-users-delete" target="_top" data-url="<?php echo esc_url( $delete_url ); ?>" href="#"><?php esc_html_e( 'Delete…', 'taxonomy-csv-import-export' ); ?></a>
+						<?php endif; ?>
+						<?php if ( $can_promote ) : ?>
+							<div id="taxocsie-users-role-form" class="taxocsie-mass-editor__bulk-form" hidden>
+								<label for="taxocsie-users-new-role"><?php esc_html_e( 'New role', 'taxonomy-csv-import-export' ); ?></label>
+								<select id="taxocsie-users-new-role">
+									<option value=""><?php esc_html_e( 'Choose a role', 'taxonomy-csv-import-export' ); ?></option>
+									<?php foreach ( get_editable_roles() as $key => $role ) : ?>
+										<option value="<?php echo esc_attr( $key ); ?>"><?php echo esc_html( translate_user_role( $role['name'] ) ); ?></option>
+									<?php endforeach; ?>
+								</select>
+								<button type="button" class="dm-button dm-button--primary" id="taxocsie-users-role-apply"><?php esc_html_e( 'Change role', 'taxonomy-csv-import-export' ); ?></button>
+								<button type="button" class="dm-button" id="taxocsie-users-role-cancel"><?php esc_html_e( 'Cancel', 'taxonomy-csv-import-export' ); ?></button>
+							</div>
+						<?php endif; ?>
+					</div>
+
+					<div id="taxocsie-users-table-wrap" class="taxocsie-manager-scroll" hidden>
+						<table class="dm-table dm-table--edit">
+							<thead><tr>
+								<th scope="col"><input type="checkbox" id="taxocsie-users-select-all" aria-label="<?php esc_attr_e( 'Select all users on this page', 'taxonomy-csv-import-export' ); ?>"></th>
+								<th scope="col"><?php esc_html_e( 'Name', 'taxonomy-csv-import-export' ); ?></th>
+								<th scope="col"><?php esc_html_e( 'Email', 'taxonomy-csv-import-export' ); ?></th>
+								<th scope="col"><?php esc_html_e( 'Role', 'taxonomy-csv-import-export' ); ?></th>
+								<th scope="col"><?php esc_html_e( 'Posts', 'taxonomy-csv-import-export' ); ?></th>
+							</tr></thead>
+							<tbody id="taxocsie-users-rows"></tbody>
+						</table>
+					</div>
+					<p id="taxocsie-users-empty" class="taxocsie-manager-empty" hidden><?php esc_html_e( 'No matching users were found.', 'taxonomy-csv-import-export' ); ?></p>
+
+					<div class="taxocsie-manager-pager">
+						<span class="taxocsie-pager-status taxocsie-manager-muted" id="taxocsie-users-status" role="status" aria-live="polite"></span>
+						<label for="taxocsie-users-per-page"><?php esc_html_e( 'Rows per page', 'taxonomy-csv-import-export' ); ?></label>
+						<select id="taxocsie-users-per-page"><option value="5">5</option><option value="10" selected>10</option><option value="20">20</option><option value="50">50</option></select>
+						<button type="button" id="taxocsie-users-prev" class="dm-button dm-button--icon" aria-label="<?php esc_attr_e( 'Previous page', 'taxonomy-csv-import-export' ); ?>" disabled>&larr;</button>
+						<span id="taxocsie-users-page-label"></span>
+						<button type="button" id="taxocsie-users-next" class="dm-button dm-button--icon" aria-label="<?php esc_attr_e( 'Next page', 'taxonomy-csv-import-export' ); ?>" disabled>&rarr;</button>
+					</div>
+				</div>
+
+				<div class="taxocsie-manager-bar">
+					<span id="taxocsie-users-changes" class="taxocsie-manager-bar__note" role="status"><?php esc_html_e( 'No changes yet. Type in any cell to edit.', 'taxonomy-csv-import-export' ); ?></span>
+					<button type="button" id="taxocsie-users-discard" class="dm-button" disabled><?php esc_html_e( 'Discard', 'taxonomy-csv-import-export' ); ?></button>
+					<button type="button" id="taxocsie-users-save" class="dm-button dm-button--primary" disabled><?php esc_html_e( 'Save changes', 'taxonomy-csv-import-export' ); ?></button>
+				</div>
+			</div>
 		<?php
 	}
 
@@ -2932,8 +2975,15 @@ class Menu {
 		$taxonomies  = get_taxonomies( array( 'public' => true ), 'objects' );
 		$demo_status = $this->handle_demo_generation();
 		?>
-		<div class="taxocsie-wrap taxocsie-demo-page">
-
+		<div class="taxocsie-wrap taxocsie-ui taxocsie-demo-page">
+			<?php
+			AdminPage::header(
+				array(
+					'title'       => __( 'Demo Generator', 'taxonomy-csv-import-export' ),
+					'description' => __( 'Create sample terms for testing.', 'taxonomy-csv-import-export' ),
+				)
+			);
+			?>
 
 			<?php if ( $demo_status ) : ?>
 				<div class="notice notice-<?php echo esc_attr( $demo_status['type'] ); ?> is-dismissible taxocsie-panel__notice">

@@ -1,13 +1,5 @@
 jQuery(function ($) {
 
-    $('#taxocsie_import_file').on('change', function () {
-        var name = this.files && this.files[0] ? this.files[0].name : '';
-        var extension = name.split('.').pop().toLowerCase();
-        if (['csv', 'xlsx', 'json'].indexOf(extension) !== -1) {
-            $('#taxocsie_user_import_format').val(extension);
-        }
-    });
-
     // ============================================================
     // GLOBAL PLUGIN NOTIFICATIONS
     // ============================================================
@@ -83,6 +75,17 @@ jQuery(function ($) {
     // ============================================================
     // MANAGER WORKSPACE NAVIGATION
     // ============================================================
+
+    // Fills %d / %s / %1$d style placeholders of a translated string.
+    function fillText(template) {
+        var values = Array.prototype.slice.call(arguments, 1);
+        var next = 0;
+        return String(template || '').replace(/%(?:(\d+)\$)?[ds]/g, function (match, position) {
+            var value = values[position ? Number(position) - 1 : next++];
+            return value === undefined ? '' : String(value);
+        });
+    }
+
     function updateManagerUrl(section, panelId) {
         if (!window.history || !window.history.replaceState) {
             return;
@@ -95,7 +98,7 @@ jQuery(function ($) {
 
         if (section === 'users') {
             url.searchParams.set('manager_view', 'users');
-            url.searchParams.set('manager_action', panelId === 'taxocsie-user-import-panel' ? 'import' : 'export');
+            url.searchParams.set('manager_action', { 'taxocsie-user-import-panel': 'import', 'taxocsie-user-edit-panel': 'edit' }[panelId] || 'export');
         } else {
             var managerView = panelId === 'taxocsie-import-panel' ? 'import' :
                 (panelId === 'taxocsie-mass-edit-panel' ? 'edit' :
@@ -107,99 +110,7 @@ jQuery(function ($) {
         window.history.replaceState({}, '', url.toString());
     }
 
-    function clearManagerActionUrl() {
-        if (!window.history || !window.history.replaceState) {
-            return;
-        }
-
-        var url = new URL(window.location.href);
-        ['manager_view', 'manager_action', 'preview', 'imported', 'user-imported'].forEach(function (key) {
-            url.searchParams.delete(key);
-        });
-        window.history.replaceState({}, '', url.toString());
-    }
-
-    var $managerHint = $('.taxocsie-manager-wrap').length
-        ? $('<div class="taxocsie-manager-locked-hint" role="tooltip" aria-hidden="true"></div>').appendTo('body')
-        : $();
-
-    function hideManagerHint() {
-        $managerHint.hide().attr('aria-hidden', 'true');
-    }
-
-    function showManagerHint($source, x, y) {
-        if (!$managerHint.length) {
-            return;
-        }
-
-        $managerHint.text($source.attr('data-locked-message') || '').show().attr('aria-hidden', 'false');
-        var width = $managerHint.outerWidth();
-        var height = $managerHint.outerHeight();
-        $managerHint.css({
-            left: Math.max(12, Math.min(x + 14, window.innerWidth - width - 12)) + 'px',
-            top: Math.max(12, Math.min(y + 16, window.innerHeight - height - 12)) + 'px'
-        });
-    }
-
-    function pointInside($element, x, y) {
-        if (!$element.length || !$element.is(':visible')) {
-            return false;
-        }
-        var rect = $element[0].getBoundingClientRect();
-        return x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom;
-    }
-
-    $(document).on('pointermove.taxocsieManagerHint', function (event) {
-        var x = event.clientX;
-        var y = event.clientY;
-        var $actions = $('.taxocsie-manager-nav__actions.is-locked');
-        var $step = $('.taxocsie-manager-current-step.is-locked');
-        var $panel = $('.taxocsie-manager-panel.is-locked:visible').first();
-
-        if (pointInside($actions, x, y)) {
-            showManagerHint($actions, x, y);
-        } else if (pointInside($step, x, y) || pointInside($panel, x, y)) {
-            showManagerHint($step, x, y);
-        } else {
-            hideManagerHint();
-        }
-    }).on('scroll.taxocsieManagerHint pointerleave.taxocsieManagerHint', hideManagerHint);
-
-    $('.taxocsie-manager-nav__actions, .taxocsie-manager-current-step').on('focusin', function () {
-        var $step = $(this);
-        if ($step.hasClass('is-locked')) {
-            var rect = this.getBoundingClientRect();
-            showManagerHint($step, rect.left, rect.bottom);
-        }
-    }).on('focusout', hideManagerHint);
-
-    function chooseManagerSection(section) {
-        $('.taxocsie-manager-section').removeClass('is-active').attr('aria-pressed', 'false');
-        $('.taxocsie-manager-section[data-manager-section="' + section + '"]')
-            .addClass('is-active').attr('aria-pressed', 'true');
-
-        $('.taxocsie-manager-nav__actions').removeClass('is-locked').removeAttr('tabindex');
-        $('.taxocsie-manager-current-step').addClass('is-locked').attr('tabindex', '0');
-        hideManagerHint();
-        $('.taxocsie-manager-actions').prop('hidden', true);
-        $('.taxocsie-manager-action').removeClass('is-active').attr({ 'aria-selected': 'false', 'tabindex': '-1' });
-
-        var $actions = $('.taxocsie-manager-actions[data-manager-actions="' + section + '"]');
-        $actions.prop('hidden', false);
-        $actions.find('.taxocsie-manager-action').prop('disabled', false).first().attr('tabindex', '0');
-        $('.taxocsie-manager-panel, .taxocsie-user-action-panel').hide().attr('hidden', true);
-        $('.taxocsie-manager-panel').addClass('is-locked').attr('inert', '');
-        if (section === 'users') {
-            $('#taxocsie-users-panel').removeAttr('hidden').show();
-            $('#taxocsie-user-export-panel').removeAttr('hidden').show();
-        } else {
-            $('#taxocsie-export-panel').removeAttr('hidden').show();
-        }
-        $('#export-preview-container').hide().empty();
-        clearManagerActionUrl();
-        return $actions;
-    }
-
+    // Each panel loads its own data the first time it receives "taxocsie-panel-open".
     function activateManagerPanel($action, updateUrl) {
         var section = String($action.data('manager-section') || 'terms');
         var panelId = String($action.data('panel') || '');
@@ -208,47 +119,34 @@ jQuery(function ($) {
             return;
         }
 
-        $('.taxocsie-manager-section')
-            .removeClass('is-active')
-            .attr('aria-pressed', 'false');
-        $('.taxocsie-manager-section[data-manager-section="' + section + '"]')
-            .addClass('is-active')
-            .attr('aria-pressed', 'true');
-
-        var $activeActionGroup = $('.taxocsie-manager-actions[data-manager-actions="' + section + '"]');
-        $('.taxocsie-manager-nav__actions, .taxocsie-manager-current-step').removeClass('is-locked').removeAttr('tabindex');
-        hideManagerHint();
-        $('.taxocsie-manager-actions').prop('hidden', true);
-        $activeActionGroup.prop('hidden', false);
-        $activeActionGroup.find('.taxocsie-manager-action').prop('disabled', false)
-            .removeClass('is-active')
-            .attr({ 'aria-selected': 'false', 'tabindex': '-1' });
+        $('.taxocsie-manager-section').each(function () {
+            var active = $(this).data('manager-section') === section;
+            $(this).toggleClass('is-active', active).attr('aria-pressed', active ? 'true' : 'false');
+        });
+        $('.taxocsie-manager-actions').each(function () {
+            $(this).prop('hidden', $(this).data('manager-actions') !== section);
+        });
+        $action.siblings('.taxocsie-manager-action').removeClass('is-active').attr({ 'aria-selected': 'false', 'tabindex': '-1' });
         $action.addClass('is-active').attr({ 'aria-selected': 'true', 'tabindex': '0' });
 
-		$('.taxocsie-manager-panel').hide().attr('hidden', true);
-        $('#' + (section === 'users' ? 'taxocsie-users-panel' : panelId))
-            .removeClass('is-locked').removeAttr('inert');
-        if (section === 'users') {
-            $('#taxocsie-users-panel').removeAttr('hidden').show();
-            $('.taxocsie-user-action-panel').hide().attr('hidden', true);
-            $('#' + panelId).removeAttr('hidden').show();
-        } else {
-            $('#' + panelId).removeAttr('hidden').show();
-        }
-
-        $('#export-preview-container').hide().empty();
+        $('.taxocsie-manager-panel, .taxocsie-user-action-panel').prop('hidden', true);
+        $('#taxocsie-users-panel').prop('hidden', section !== 'users');
+        $('#' + panelId).prop('hidden', false).trigger('taxocsie-panel-open');
 
         if (updateUrl) {
             updateManagerUrl(section, panelId);
         }
     }
 
-    $('.taxocsie-manager-section').on('click', function (event) {
-        var section = String($(this).data('manager-section') || 'terms');
-        var $actions = chooseManagerSection(section);
-        if (event.detail === 0) {
-            $actions.find('.taxocsie-manager-action').first().trigger('focus');
+    $('.taxocsie-manager-section').on('click', function () {
+        if ($(this).hasClass('is-active')) {
+            return;
         }
+        // Stay on the same task (export or import) when the other data type has it.
+        var current = $('.taxocsie-manager-actions:not([hidden]) .taxocsie-manager-action.is-active').data('action');
+        var $actions = $('.taxocsie-manager-actions[data-manager-actions="' + $(this).data('manager-section') + '"] .taxocsie-manager-action');
+        var $same = $actions.filter('[data-action="' + current + '"]');
+        activateManagerPanel($same.length ? $same : $actions.first(), true);
     });
 
     $('.taxocsie-manager-action').on('click', function () {
@@ -278,16 +176,90 @@ jQuery(function ($) {
         totalPages: 1,
         perPage: 10,
         dirty: Object.create(null),
-        taxonomy: ''
+        selected: Object.create(null),
+        taxonomy: '',
+        request: 0
     };
+    var $massBulk = $('#taxocsie-mass-bulk');
+    var massSearchTimer = null;
+    var massParentLimit = 100;
 
     function massEditorMessage(key, fallback) {
         return window.taxocsieData && taxocsieData[key] ? taxocsieData[key] : fallback;
     }
 
+    function confirmDiscardMassChanges() {
+        return !Object.keys(massEditorState.dirty).length ||
+            window.confirm(massEditorMessage('massUnsavedConfirm', 'Discard the unsaved term changes?'));
+    }
+
     function updateMassSaveState() {
         var changedCount = Object.keys(massEditorState.dirty).length;
-        $('#taxocsie-mass-save').prop('disabled', changedCount === 0);
+        $('#taxocsie-mass-save').prop('disabled', changedCount === 0)
+            .text(changedCount ? fillText(taxocsieData.massSaveCount, changedCount) : taxocsieData.massSave);
+        $('#taxocsie-mass-discard').prop('disabled', changedCount === 0);
+        $('#taxocsie-mass-changes').text(changedCount ? fillText(taxocsieData.massChanged, changedCount) : taxocsieData.massUnchanged);
+    }
+
+    function updateMassSelection() {
+        var ids = Object.keys(massEditorState.selected);
+        var $boxes = $('#taxocsie-mass-rows .taxocsie-mass-select');
+        var checked = $boxes.filter(':checked').length;
+        var limit = Number($massBulk.data('delete-limit')) || 50;
+        var mergeUrl = $massBulk.data('merge-url');
+
+        $('#taxocsie-mass-select-all')
+            .prop('checked', $boxes.length > 0 && checked === $boxes.length)
+            .prop('indeterminate', checked > 0 && checked < $boxes.length);
+        $massBulk.prop('hidden', ids.length === 0);
+        closeMassParentForm();
+        if (!ids.length) {
+            return;
+        }
+
+        var hints = [fillText(taxocsieData.massSelected, ids.length)];
+        var canDelete = ids.length <= limit;
+        var deleteUrl = new URL($massBulk.data('delete-url'), window.location.href);
+        deleteUrl.searchParams.set('term_ids', ids.join(','));
+        deleteUrl.searchParams.set('list_taxonomy', massEditorState.taxonomy);
+        setMassLink($('#taxocsie-mass-delete'), canDelete ? deleteUrl.href : '');
+        if (!canDelete) {
+            hints.push(fillText(taxocsieData.massDeleteLimit, limit));
+        }
+        var hierarchical = $('input[name="taxocsie_mass_taxonomy"]:checked').data('hierarchical') === 1;
+        $('#taxocsie-mass-parent').prop({ hidden: !hierarchical, disabled: ids.length > massParentLimit });
+        if (hierarchical && ids.length > massParentLimit) {
+            hints.push(fillText(taxocsieData.parentLimit, massParentLimit));
+        }
+
+        if (mergeUrl) {
+            var target = '';
+            if (ids.length === 2) {
+                // Same rule as the Duplicate Terms screen: the less used term is merged into the other.
+                var first = massEditorState.selected[ids[0]];
+                var second = massEditorState.selected[ids[1]];
+                var source = first.count <= second.count ? first : second;
+                var url = new URL(mergeUrl, window.location.href);
+                url.searchParams.set('taxonomy', massEditorState.taxonomy);
+                url.searchParams.set('source', source.id);
+                url.searchParams.set('target', source === first ? second.id : first.id);
+                url.hash = 'taxocsie-merge-impact';
+                target = url.href;
+            } else {
+                hints.push(taxocsieData.massMergeHint);
+            }
+            setMassLink($('#taxocsie-mass-merge'), target);
+        }
+        $('#taxocsie-mass-bulk-hint').text(hints.join(' · '));
+    }
+
+    // A link without href is not focusable or clickable, so it works as a disabled state.
+    function setMassLink($link, url) {
+        if (url) {
+            $link.attr('href', url).removeAttr('aria-disabled');
+        } else {
+            $link.removeAttr('href').attr('aria-disabled', 'true');
+        }
     }
 
     function renderMassEditorRows(rows) {
@@ -296,50 +268,48 @@ jQuery(function ($) {
         rows.forEach(function (row) {
             var id = String(row.id);
             var savedChange = massEditorState.dirty[id] || null;
+            var $select = $('<input>', {
+                type: 'checkbox',
+                class: 'taxocsie-mass-select',
+                'aria-label': fillText(taxocsieData.massSelectTerm, row.name)
+            }).prop('checked', Boolean(massEditorState.selected[id])).data('term', { id: Number(row.id), count: Number(row.count) || 0 });
             var $name = $('<input>', {
                 type: 'text',
                 class: 'taxocsie-mass-name',
-                'aria-label': 'Term name'
+                'aria-label': fillText(taxocsieData.massNameOf, row.name)
             }).val(savedChange ? savedChange.name : row.name).attr('data-original', row.name);
             var $slug = $('<input>', {
                 type: 'text',
                 class: 'taxocsie-mass-slug',
-                'aria-label': 'Term slug'
+                'aria-label': fillText(taxocsieData.massSlugOf, row.name)
             }).val(savedChange ? savedChange.slug : row.slug).attr('data-original', row.slug);
-            var $row = $('<tr>').attr('data-term-id', id);
+            var $row = $('<tr>').attr('data-term-id', id).toggleClass('is-dirty', Boolean(savedChange));
 
-            if (savedChange) {
-                $row.addClass('is-dirty');
-            }
-
-            $('<td>').append($name).appendTo($row);
+            $('<td>').append($select).appendTo($row);
+            $('<td>').append($name, $('<small>', { class: 'taxocsie-mass-row-status', role: 'status' })).appendTo($row);
             $('<td>').append($slug).appendTo($row);
-            $('<td>', { class: 'taxocsie-mass-parent' }).text(row.parent || '—').appendTo($row);
-            $('<td>', { class: 'taxocsie-mass-count' }).text(row.count).appendTo($row);
-            $('<td>', { class: 'taxocsie-mass-row-status' }).appendTo($row);
+            $('<td>').text(row.parent || '—').appendTo($row);
+            $('<td>').text(row.count).appendTo($row);
             $body.append($row);
         });
+        updateMassSelection();
     }
 
-    function loadMassEditorTerms(page, resetChanges) {
-        var taxonomy = String($('#taxocsie-mass-taxonomy').val() || '');
+    function loadMassEditorTerms(page) {
+        var taxonomy = String($('input[name="taxocsie_mass_taxonomy"]:checked').val() || '');
         if (!taxonomy) {
-            showTaxocsieNotification('warning', massEditorMessage('massChooseTaxonomy', 'Choose a taxonomy first.'));
             return;
         }
 
-        if (resetChanges && Object.keys(massEditorState.dirty).length &&
-            !window.confirm(massEditorMessage('massUnsavedConfirm', 'Discard the unsaved term changes?'))) {
-            return;
-        }
-
-        if (resetChanges) {
+        if (taxonomy !== massEditorState.taxonomy) {
             massEditorState.dirty = Object.create(null);
+            massEditorState.selected = Object.create(null);
+            updateMassSaveState();
         }
-
         massEditorState.taxonomy = taxonomy;
+        var request = ++massEditorState.request;
         $('#taxocsie-mass-status').text(massEditorMessage('massLoading', 'Loading terms...'));
-        $('#taxocsie-mass-load').prop('disabled', true);
+        $('#taxocsie-mass-table-controls').prop('hidden', false);
 
         $.post(taxocsieData.ajaxUrl, {
             action: 'taxocsie_mass_get_terms',
@@ -349,53 +319,105 @@ jQuery(function ($) {
             page_number: page,
             per_page: massEditorState.perPage
         }).done(function (response) {
+            if (request !== massEditorState.request) {
+                return;
+            }
             if (!response || !response.success) {
+                $('#taxocsie-mass-status').text('');
                 showTaxocsieNotification('error', response && response.data && response.data.message ? response.data.message : taxocsieData.error);
                 return;
             }
 
             var data = response.data;
+            var total = Number(data.total) || 0;
             massEditorState.page = Number(data.page) || 1;
             massEditorState.totalPages = Number(data.totalPages) || 1;
             renderMassEditorRows(data.rows || []);
-            $('#taxocsie-mass-table-controls, #taxocsie-mass-table-wrap, #taxocsie-mass-footer').prop('hidden', false);
+            $('#taxocsie-mass-table-wrap').prop('hidden', total === 0);
+            $('#taxocsie-mass-empty').prop('hidden', total !== 0).text(massEditorMessage('massNoTerms', 'No matching terms were found.'));
             $('#taxocsie-mass-prev').prop('disabled', massEditorState.page <= 1);
             $('#taxocsie-mass-next').prop('disabled', massEditorState.page >= massEditorState.totalPages);
-            $('#taxocsie-mass-total').text(data.total || 0);
-            $('#taxocsie-mass-current-page').text(massEditorState.page);
-            $('#taxocsie-mass-total-pages').text(massEditorState.totalPages);
-            $('#taxocsie-mass-status').text(data.total ? String(data.total) + ' terms found.' : massEditorMessage('massNoTerms', 'No matching terms were found.'));
+            $('#taxocsie-mass-page-label').text(fillText(taxocsieData.massPage, massEditorState.page, massEditorState.totalPages));
+            $('#taxocsie-mass-status').text(fillText(taxocsieData.massFound, total));
             updateMassSaveState();
         }).fail(function (xhr) {
+            if (request !== massEditorState.request) {
+                return;
+            }
+            $('#taxocsie-mass-status').text('');
             var message = xhr.responseJSON && xhr.responseJSON.data && xhr.responseJSON.data.message ? xhr.responseJSON.data.message : taxocsieData.error;
             showTaxocsieNotification('error', message);
-        }).always(function () {
-            $('#taxocsie-mass-load').prop('disabled', false);
         });
     }
 
-    $('#taxocsie-mass-load').on('click', function () {
-        loadMassEditorTerms(1, true);
-    });
-
-    $('#taxocsie-mass-search').on('keydown', function (event) {
-        if (event.key === 'Enter') {
-            event.preventDefault();
-            loadMassEditorTerms(1, true);
+    $('#taxocsie-mass-edit-panel').on('taxocsie-panel-open', function () {
+        if (!massEditorState.taxonomy) {
+            loadMassEditorTerms(1);
         }
     });
 
+    $('input[name="taxocsie_mass_taxonomy"]').on('change', function () {
+        if (!confirmDiscardMassChanges()) {
+            $('input[name="taxocsie_mass_taxonomy"][value="' + massEditorState.taxonomy + '"]').prop('checked', true);
+            return;
+        }
+        window.clearTimeout(massSearchTimer);
+        $('#taxocsie-mass-search').val('');
+        loadMassEditorTerms(1);
+    });
+
+    // Searching and paging keep unsaved edits queued; only the taxonomy switch drops them.
+    $('#taxocsie-mass-search').on('input', function () {
+        window.clearTimeout(massSearchTimer);
+        massSearchTimer = window.setTimeout(function () { loadMassEditorTerms(1); }, 350);
+    });
+
     $('#taxocsie-mass-prev, #taxocsie-mass-next').on('click', function () {
-        var direction = this.id === 'taxocsie-mass-next' ? 1 : -1;
-        loadMassEditorTerms(massEditorState.page + direction, false);
+        loadMassEditorTerms(massEditorState.page + (this.id === 'taxocsie-mass-next' ? 1 : -1));
     });
 
     $('#taxocsie-mass-per-page').on('change', function () {
         massEditorState.perPage = parseInt(this.value, 10) || 10;
-        loadMassEditorTerms(1, false);
+        loadMassEditorTerms(1);
     });
 
-    $('#taxocsie-mass-rows').on('input', 'input', function () {
+    $('#taxocsie-mass-rows').on('change', '.taxocsie-mass-select', function () {
+        var term = $(this).data('term');
+        if (this.checked) {
+            massEditorState.selected[term.id] = term;
+        } else {
+            delete massEditorState.selected[term.id];
+        }
+        updateMassSelection();
+    });
+
+    $('#taxocsie-mass-select-all').on('change', function () {
+        $('#taxocsie-mass-rows .taxocsie-mass-select').prop('checked', this.checked).trigger('change');
+    });
+
+    // Both links open an existing review screen; nothing is deleted or merged from here.
+    $massBulk.on('click', 'a', function (event) {
+        if (!$(this).attr('href') || !confirmDiscardMassChanges()) {
+            event.preventDefault();
+            event.stopImmediatePropagation();
+        }
+    });
+
+    $('#taxocsie-mass-discard').on('click', function () {
+        if (!confirmDiscardMassChanges()) {
+            return;
+        }
+        massEditorState.dirty = Object.create(null);
+        $('#taxocsie-mass-rows tr').each(function () {
+            $(this).removeClass('is-dirty is-error').find('.taxocsie-mass-row-status').empty();
+            $(this).find('.taxocsie-mass-name, .taxocsie-mass-slug').each(function () {
+                $(this).val($(this).attr('data-original'));
+            });
+        });
+        updateMassSaveState();
+    });
+
+    $('#taxocsie-mass-rows').on('input', '.taxocsie-mass-name, .taxocsie-mass-slug', function () {
         var $row = $(this).closest('tr');
         var id = String($row.data('term-id'));
         var $name = $row.find('.taxocsie-mass-name');
@@ -433,14 +455,13 @@ jQuery(function ($) {
             return;
         }
 
-        var $button = $(this).prop('disabled', true);
+        $(this).prop('disabled', true);
         var releaseButton = function () {
-            $('#taxocsie-mass-status').text('');
-            $button.prop('disabled', Object.keys(massEditorState.dirty).length === 0);
+            updateMassSaveState();
         };
 
         // Ask the server what the slug changes do to archive URLs before anything is saved.
-        $('#taxocsie-mass-status').text(massEditorMessage('massChecking', 'Checking URL changes...'));
+        $('#taxocsie-mass-changes').text(massEditorMessage('massChecking', 'Checking URL changes...'));
         $.post(taxocsieData.ajaxUrl, {
             action: 'taxocsie_mass_preview_terms',
             nonce: taxocsieData.massTermEditorNonce,
@@ -468,15 +489,15 @@ jQuery(function ($) {
                 releaseButton();
                 return;
             }
-            saveMassChanges(changes, $button);
+            saveMassChanges(changes);
         }).fail(function (xhr) {
             showTaxocsieNotification('error', xhr.responseJSON && xhr.responseJSON.data && xhr.responseJSON.data.message ? xhr.responseJSON.data.message : taxocsieData.error);
             releaseButton();
         });
     });
 
-    function saveMassChanges(changes, $button) {
-        $('#taxocsie-mass-status').text(massEditorMessage('massSaving', 'Saving term changes...'));
+    function saveMassChanges(changes) {
+        $('#taxocsie-mass-changes').text(massEditorMessage('massSaving', 'Saving term changes...'));
         $.post(taxocsieData.ajaxUrl, {
             action: 'taxocsie_mass_update_terms',
             nonce: taxocsieData.massTermEditorNonce,
@@ -500,18 +521,96 @@ jQuery(function ($) {
 
             showTaxocsieNotification(Object.keys(errors).length ? 'warning' : 'success', response.data.message);
             if (!Object.keys(errors).length) {
-                loadMassEditorTerms(massEditorState.page, false);
-            } else {
-                $('#taxocsie-mass-status').text(response.data.message);
-                updateMassSaveState();
+                loadMassEditorTerms(massEditorState.page);
             }
         }).fail(function (xhr) {
             var message = xhr.responseJSON && xhr.responseJSON.data && xhr.responseJSON.data.message ? xhr.responseJSON.data.message : taxocsieData.error;
             showTaxocsieNotification('error', message);
-        }).always(function () {
-            $button.prop('disabled', Object.keys(massEditorState.dirty).length === 0);
-        });
+        }).always(updateMassSaveState);
     }
+
+    function closeMassParentForm() {
+        $('#taxocsie-mass-parent-form').prop('hidden', true);
+        $('#taxocsie-mass-parent').attr('aria-expanded', 'false');
+    }
+
+    $('#taxocsie-mass-parent').on('click', function () {
+        if (!$('#taxocsie-mass-parent-form').prop('hidden')) {
+            closeMassParentForm();
+            return;
+        }
+        var taxonomy = massEditorState.taxonomy;
+        var $select = $('#taxocsie-mass-new-parent').empty().append($('<option>', { value: '0' }).text(taxocsieData.parentTop));
+        $('#taxocsie-mass-parent-form').prop('hidden', false);
+        $(this).attr('aria-expanded', 'true');
+        $select.trigger('focus');
+        $.post(taxocsieData.ajaxUrl, {
+            action: 'taxocsie_get_parent_terms',
+            nonce: taxocsieData.getTermsNonce,
+            taxonomy: taxonomy
+        }).done(function (response) {
+            if (!response || !response.success || taxonomy !== massEditorState.taxonomy) {
+                return;
+            }
+            $select.find('option').slice(1).remove();
+            (response.data.terms || []).forEach(function (term) {
+                // A selected term cannot become its own parent.
+                if (!massEditorState.selected[term.id]) {
+                    $('<option>', { value: term.id }).text(term.name).appendTo($select);
+                }
+            });
+        });
+    });
+
+    $('#taxocsie-mass-parent-cancel').on('click', function () {
+        closeMassParentForm();
+        $('#taxocsie-mass-parent').trigger('focus');
+    });
+
+    $('#taxocsie-mass-parent-apply').on('click', function () {
+        var $button = $(this).prop('disabled', true);
+        var request = {
+            action: 'taxocsie_mass_set_parent',
+            nonce: taxocsieData.massTermEditorNonce,
+            taxonomy: massEditorState.taxonomy,
+            term_ids: Object.keys(massEditorState.selected),
+            parent: $('#taxocsie-mass-new-parent').val()
+        };
+        var parentName = $('#taxocsie-mass-new-parent option:selected').text();
+        var release = function () { $button.prop('disabled', false); };
+        var fail = function (xhr) {
+            showTaxocsieNotification('error', premiumFormatError(xhr, taxocsieData.error));
+            release();
+        };
+
+        // The first request only reports how many terms move and which archive URLs change.
+        $.post(taxocsieData.ajaxUrl, request).done(function (preview) {
+            if (!preview || !preview.success) {
+                fail({ responseJSON: preview });
+                return;
+            }
+            if (!preview.data.moves) {
+                showTaxocsieNotification('info', preview.data.message);
+                release();
+                return;
+            }
+            var question = fillText(taxocsieData.parentConfirm, preview.data.moves, parentName);
+            if (!window.confirm(preview.data.needs_confirm ? question + '\n\n' + preview.data.message : question)) {
+                release();
+                return;
+            }
+            $.post(taxocsieData.ajaxUrl, $.extend({ confirmed: '1' }, request)).done(function (response) {
+                if (!response || !response.success) {
+                    fail({ responseJSON: response });
+                    return;
+                }
+                release();
+                showTaxocsieNotification(response.data.failed ? 'warning' : 'success', response.data.message);
+                massEditorState.selected = Object.create(null);
+                loadMassEditorTerms(massEditorState.page);
+            }).fail(fail);
+        }).fail(fail);
+    });
 
     var orderState = null;
     var draggedOrderItem = null;
@@ -536,22 +635,22 @@ jQuery(function ($) {
         visible.forEach(function (term, index) {
             var absoluteIndex = start + index;
             var $row = $('<li>', { draggable: state.saving ? 'false' : 'true', 'data-term-id': term.id });
-            $row.append($('<span>', { class: 'dashicons dashicons-move taxocsie-order-handle', 'aria-hidden': 'true' }));
+            $row.append($('<span>', { class: 'taxocsie-order-handle', 'aria-hidden': 'true' }).text('⋮⋮'));
+            $row.append($('<input>', { type: 'number', class: 'taxocsie-order-position', min: 1, max: state.terms.length, value: absoluteIndex + 1, 'aria-label': taxocsieData.orderPosition + ': ' + term.name, disabled: state.saving }));
             var $details = $('<span>', { class: 'taxocsie-order-details' });
             $details.append($('<strong>').text(term.name));
-            $details.append($('<small>').text('ID ' + term.id + ' · ' + term.count + ' ' + taxocsieData.orderItems));
+            $details.append($('<small>').text(term.count + ' ' + taxocsieData.orderItems));
             $row.append($details);
             if (state.hierarchical) {
                 // Visible only while a row is being dragged: dropping on it makes the dragged term a child of this one.
                 $row.append($('<span>', { class: 'taxocsie-order-into', 'data-into-id': term.id }).text(taxocsieData.orderMoveInto));
             }
             if (state.hierarchical && term.has_children) {
-                $row.append($('<button>', { type: 'button', class: 'button button-secondary taxocsie-order-children', 'data-parent-id': term.id, disabled: state.saving }).text(taxocsieData.orderOpenChildren));
+                $row.append($('<button>', { type: 'button', class: 'dm-button taxocsie-order-children', 'data-parent-id': term.id, disabled: state.saving }).text(taxocsieData.orderOpenChildren));
             }
             var $moves = $('<span>', { class: 'taxocsie-order-moves' });
-            $moves.append($('<input>', { type: 'number', class: 'taxocsie-order-position', min: 1, max: state.terms.length, value: absoluteIndex + 1, 'aria-label': taxocsieData.orderPosition + ': ' + term.name, disabled: state.saving }));
-            $moves.append($('<button>', { type: 'button', class: 'button', 'data-move': '-1', 'aria-label': taxocsieData.orderMoveUp + ': ' + term.name, disabled: state.saving || absoluteIndex === 0 }).text('↑'));
-            $moves.append($('<button>', { type: 'button', class: 'button', 'data-move': '1', 'aria-label': taxocsieData.orderMoveDown + ': ' + term.name, disabled: state.saving || absoluteIndex === state.terms.length - 1 }).text('↓'));
+            $moves.append($('<button>', { type: 'button', class: 'dm-button dm-button--icon', 'data-move': '-1', 'aria-label': taxocsieData.orderMoveUp + ': ' + term.name, disabled: state.saving || absoluteIndex === 0 }).text('↑'));
+            $moves.append($('<button>', { type: 'button', class: 'dm-button dm-button--icon', 'data-move': '1', 'aria-label': taxocsieData.orderMoveDown + ': ' + term.name, disabled: state.saving || absoluteIndex === state.terms.length - 1 }).text('↓'));
             $row.append($moves).appendTo($list);
         });
         $('#taxocsie-order-empty').prop('hidden', visible.length !== 0);
@@ -559,8 +658,10 @@ jQuery(function ($) {
         $('#taxocsie-order-prev').prop('disabled', state.saving || state.page === 1);
         $('#taxocsie-order-next').prop('disabled', state.saving || state.page === pages);
         $('#taxocsie-order-pagination').prop('hidden', pages === 1);
-        $('#taxocsie-order-list, #taxocsie-order-footer, #taxocsie-order-navigation').prop('hidden', false);
-        $('#taxocsie-order-save, #taxocsie-order-frontend, #taxocsie-order-taxonomy, #taxocsie-order-load, #taxocsie-order-breadcrumbs button').prop('disabled', state.saving);
+        $('#taxocsie-order-list, #taxocsie-order-navigation').prop('hidden', false);
+        $('#taxocsie-order-save, #taxocsie-order-frontend, #taxocsie-order-taxonomy, #taxocsie-order-breadcrumbs button').prop('disabled', state.saving);
+        if (!state.terms.length) { $('#taxocsie-order-save').prop('disabled', true); }
+        $('#taxocsie-order-sort').prop('disabled', state.saving || state.terms.length < 2);
         $('#taxocsie-order-status').text(state.terms.length + ' ' + taxocsieData.orderTerms + ' · ' + (state.dirty ? taxocsieData.orderUnsaved : taxocsieData.orderSaved));
     }
 
@@ -571,7 +672,6 @@ jQuery(function ($) {
             return;
         }
         $('#taxocsie-order-status').text(taxocsieData.massLoading);
-        $('#taxocsie-order-load').prop('disabled', true);
         $.post(taxocsieData.ajaxUrl, { action: 'taxocsie_get_term_order', nonce: taxocsieData.termOrderingNonce, taxonomy: taxonomy, parent: parent })
             .done(function (response) {
                 if (!response || !response.success) {
@@ -586,8 +686,7 @@ jQuery(function ($) {
                 };
                 $('#taxocsie-order-frontend').prop('checked', !!response.data.frontend);
                 renderOrder();
-            }).fail(function () { showTaxocsieNotification('error', taxocsieData.error); })
-            .always(function () { $('#taxocsie-order-load').prop('disabled', false); });
+            }).fail(function () { showTaxocsieNotification('error', taxocsieData.error); });
     }
 
     function saveOrder() {
@@ -640,7 +739,10 @@ jQuery(function ($) {
         } else { loadOrder(parent); }
     }
 
-    $('#taxocsie-order-load').on('click', function () { openOrderParent(0); });
+    $('#taxocsie-order-panel').on('taxocsie-panel-open', function () {
+        if (!orderState && $('#taxocsie-order-taxonomy').val()) { loadOrder(0); }
+    });
+    $('#taxocsie-order-taxonomy').on('change', function () { openOrderParent(0); });
     $('#taxocsie-order-breadcrumbs').on('click', 'button[data-parent-id]', function () { openOrderParent(Number($(this).data('parent-id'))); });
     $('#taxocsie-order-list').on('click', '.taxocsie-order-children', function () { openOrderParent(Number($(this).data('parent-id'))); });
     $('#taxocsie-order-prev, #taxocsie-order-next').on('click', function () {
@@ -775,6 +877,16 @@ jQuery(function ($) {
         if (orderState && !orderState.saving) { orderState.dirty = true; renderOrder(); }
     });
     $('#taxocsie-order-save').on('click', saveOrder);
+    // Sorts the terms of the open level only; nothing is stored before "Save order".
+    $('#taxocsie-order-sort').on('click', function () {
+        if (!orderState || orderState.saving) { return; }
+        orderState.terms.sort(function (a, b) {
+            return a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' });
+        });
+        orderState.page = 1;
+        orderState.dirty = true;
+        renderOrder();
+    });
     window.addEventListener('beforeunload', function (event) {
         if (orderState && (orderState.dirty || orderState.saving)) {
             event.preventDefault();
@@ -881,14 +993,20 @@ jQuery(function ($) {
     }
 
     // ============================================================
-    // EXISTING EXPORT PREVIEW
+    // EXPORT: LIVE PREVIEW AND DOWNLOAD
     // ============================================================
+    var exportPreview = { request: 0, timer: null, total: null, loaded: false };
+    var exportPreviewLimit = 50;
 
     function premiumFormatError(response, fallback) {
         if (response && response.responseJSON && response.responseJSON.data) {
             return getNotificationText(response.responseJSON.data);
         }
         return fallback;
+    }
+
+    function exportSource() {
+        return $('#taxocsie-export-form input[name="taxocsie_type"]:checked');
     }
 
     function getExportFilterData() {
@@ -901,9 +1019,84 @@ jQuery(function ($) {
         return filters;
     }
 
-    $('#export-taxonomy').on('change', function () {
-        var taxonomy = String($(this).val() || '');
-        var $parent = $('#taxocsie-filter-parent');
+    function formatName(format) {
+        return { csv: 'CSV', xlsx: 'Excel', json: 'JSON' }[format] || 'CSV';
+    }
+
+    function updateExportBar() {
+        var format = $('#taxocsie-export-format').val() || 'csv';
+        var parts = [exportSource().data('label'), formatName(format)];
+        if (format === 'csv' && $('#taxocsie-include-images').is(':checked')) {
+            parts.push(taxocsieData.exportWithImages);
+        }
+        $('#taxocsie-export-summary').text(parts.join(' · '));
+        $('#taxocsie-export-form .taxocsie-panel__btn-submit')
+            .prop('disabled', exportPreview.total === 0)
+            .text(exportPreview.total === null ?
+                fillText(taxocsieData.exportDownload, formatName(format)) :
+                fillText(taxocsieData.exportDownloadCount, exportPreview.total, formatName(format)));
+    }
+
+    function showExportPreviewMessage(note, message) {
+        $('#taxocsie-export-preview-note').text(note);
+        $('#taxocsie-export-preview-empty').prop('hidden', !message).text(message);
+        $('#export-preview-container').prop('hidden', Boolean(message));
+    }
+
+    function renderExportPreview(rows) {
+        var names = {};
+        rows.forEach(function (row) { names[row.slug] = row.name; });
+        var $body = $('#taxocsie-export-preview-rows').empty();
+        rows.slice(0, exportPreviewLimit).forEach(function (row) {
+            $('<tr>').append(
+                $('<th>', { scope: 'row' }).text(row.name),
+                $('<td>').text(row.parent_slug ? names[row.parent_slug] || row.parent_slug : '—'),
+                $('<td>').text(row.count)
+            ).appendTo($body);
+        });
+        exportPreview.total = rows.length;
+        showExportPreviewMessage(
+            fillText(taxocsieData.exportShowing, Math.min(rows.length, exportPreviewLimit), rows.length),
+            rows.length ? '' : taxocsieData.massNoTerms
+        );
+        updateExportBar();
+    }
+
+    function loadExportPreview() {
+        var taxonomy = exportSource().val();
+        if (!taxonomy) {
+            return;
+        }
+        var request = ++exportPreview.request;
+        exportPreview.loaded = true;
+        exportPreview.total = null;
+        $('#taxocsie-export-preview-note').text(taxocsieData.massLoading);
+        updateExportBar();
+
+        $.post(taxocsieData.ajaxUrl, $.extend({
+            action: 'taxocsie_preview_export',
+            taxonomy: taxonomy,
+            include_images: '0',
+            nonce: taxocsieData.previewExportNonce
+        }, getExportFilterData())).done(function (response) {
+            if (request !== exportPreview.request) {
+                return;
+            }
+            if (!response || !response.success) {
+                showExportPreviewMessage('', getNotificationText(response && response.data) || taxocsieData.error);
+                return;
+            }
+            renderExportPreview(response.data || []);
+        }).fail(function () {
+            if (request === exportPreview.request) {
+                showExportPreviewMessage('', taxocsieData.error);
+            }
+        });
+    }
+
+    function loadExportParents() {
+        var taxonomy = exportSource().val();
+        var $parent = $('#taxocsie-filter-parent').val('any');
         $parent.find('option').not('[value="any"], [value="root"]').remove();
         if (!taxonomy) {
             return;
@@ -914,7 +1107,7 @@ jQuery(function ($) {
             nonce: taxocsieData.getTermsNonce,
             taxonomy: taxonomy
         }).done(function (response) {
-            if (!response || !response.success) {
+            if (!response || !response.success || taxonomy !== exportSource().val()) {
                 return;
             }
             $parent.find('option[value="root"]').prop('disabled', !response.data.hierarchical);
@@ -922,16 +1115,34 @@ jQuery(function ($) {
                 $('<option>', { value: term.id }).text(term.name).appendTo($parent);
             });
         });
+    }
+
+    $('#taxocsie-export-panel').on('taxocsie-panel-open', function () {
+        if (!exportPreview.loaded) {
+            loadExportParents();
+            loadExportPreview();
+        }
     });
+
+    $('#taxocsie-export-form input[name="taxocsie_type"]').on('change', function () {
+        $('#taxocsie-filter-name').val('');
+        loadExportParents();
+        loadExportPreview();
+    });
+
+    $('#taxocsie-export-form').on('input change', '[name^="taxocsie_filter_"]', function () {
+        window.clearTimeout(exportPreview.timer);
+        exportPreview.timer = window.setTimeout(loadExportPreview, 300);
+    });
+
+    $('#taxocsie-include-images').on('change', updateExportBar);
 
     $('#taxocsie-export-format').on('change', function () {
         var format = $(this).val() || 'csv';
-        var labels = { csv: 'Download CSV', xlsx: 'Download Excel', json: 'Download JSON' };
-        $('#taxocsie-export-form .taxocsie-panel__btn-submit').text(labels[format] || labels.csv);
         var $imageOption = $('#taxocsie-include-images');
         $imageOption.prop('disabled', format !== 'csv' || Number($imageOption.data('available')) !== 1);
         $('#taxocsie-export-images-option').toggle(format === 'csv');
-        $('#export-preview-container').hide().empty();
+        updateExportBar();
     });
 
     $('#taxocsie-export-form').on('submit', function (event) {
@@ -941,21 +1152,15 @@ jQuery(function ($) {
         }
 
         event.preventDefault();
-        var taxonomy = $('#export-taxonomy').val();
         var $button = $(this).find('.taxocsie-panel__btn-submit');
-        if (!taxonomy) {
-            showTaxocsieNotification('error', 'Please select a taxonomy first.');
-            return;
-        }
-
-        $button.prop('disabled', true).text('Preparing…');
+        $button.prop('disabled', true).text(taxocsieData.exportPreparing);
         $.ajax({
             url: taxocsieData.ajaxUrl,
             type: 'POST',
             data: $.extend({
                 action: taxocsieData.premiumExportAction,
                 nonce: taxocsieData.premiumFormatsNonce,
-                taxonomy: taxonomy,
+                taxonomy: exportSource().val(),
                 format: format
             }, getExportFilterData())
         }).done(function (response) {
@@ -967,122 +1172,14 @@ jQuery(function ($) {
             showTaxocsieNotification('success', 'Your download is starting.');
         }).fail(function (response) {
             showTaxocsieNotification('error', premiumFormatError(response, 'The export request failed.'));
-        }).always(function () {
-            var labels = { xlsx: 'Download Excel', json: 'Download JSON' };
-            $button.prop('disabled', false).text(labels[format] || 'Download CSV');
-        });
-    });
-    $('#export-preview-btn').on('click', function () {
-        var taxonomy = $('#export-taxonomy').val();
-        var includeImages = $('#taxocsie-include-images').is(':checked');
-
-        if (!taxonomy) {
-            showTaxocsieNotification('error', 'Please select a taxonomy first.');
-            return;
-        }
-
-        var $btn = $(this);
-        var $container = $('#export-preview-container');
-
-        $btn.prop('disabled', true).text('Loading...');
-        $container.hide().empty();
-
-        $.ajax({
-            url: ajaxurl,
-            type: 'POST',
-            data: $.extend({
-                action: 'taxocsie_preview_export',
-                taxonomy: taxonomy,
-                include_images: includeImages ? '1' : '0',
-                nonce: taxocsieData.previewExportNonce,
-            }, getExportFilterData()),
-            success: function (res) {
-                if (!res.success) {
-                    showTaxocsieNotification('error', res.data);
-                    return;
-                }
-
-                var rows = res.data;
-
-                if (rows.length === 0) {
-                    showTaxocsieNotification('info', 'No terms found for this taxonomy.', 'Nothing to export');
-                    return;
-                }
-
-                var html = '<p class="taxocsie-export__preview-count">Preview — <strong>' + rows.length + '</strong> term(s) will be exported.</p>';
-                html += '<div class="taxocsie-export__preview-tablewrap">';
-                html += '<table class="widefat striped taxocsie-export__preview-table taxocsie-enhanced-table">';
-                html += '<thead><tr><th>#</th><th>Name</th><th>Slug</th><th>Description</th><th>Parent Slug</th><th>Custom Link</th>';
-                var hasIcon = 'icon' in rows[0];
-                var hasKeywords = 'auto_link_keywords' in rows[0];
-                var metaKeys = Object.keys(rows[0].meta || {});
-                if (hasIcon) {
-                    html += '<th>Icon</th>';
-                }
-                if (includeImages) {
-                    html += '<th>Image Source</th>';
-                }
-                if (hasKeywords) {
-                    html += '<th>Auto Link Keywords</th>';
-                }
-                html += '<th>Term ID</th><th>Count</th>';
-                $.each(metaKeys, function (k, key) {
-                    html += '<th>' + escHtml(key) + '</th>';
-                });
-                html += '</tr></thead>';
-                html += '<tbody>';
-
-                $.each(rows, function (i, row) {
-                    html += '<tr>';
-                    html += '<td>' + (i + 1) + '</td>';
-                    html += '<td>' + escHtml(row.name) + '</td>';
-                    html += '<td>' + escHtml(row.slug) + '</td>';
-                    html += '<td>' + (row.description ? escHtml(row.description) : '<span class="taxocsie-muted">—</span>') + '</td>';
-                    html += '<td>' + (row.parent_slug ? escHtml(row.parent_slug) : '<span class="taxocsie-muted">—</span>') + '</td>';
-                    html += '<td>' + (row.custom_link ? escHtml(row.custom_link) : '<span class="taxocsie-muted">&mdash;</span>') + '</td>';
-                    if (hasIcon) {
-                        html += '<td>' + (row.icon ? escHtml(row.icon) : '<span class="taxocsie-muted">&mdash;</span>') + '</td>';
-                    }
-                    if (includeImages) {
-                        html += '<td>' + (row.image_source ? escHtml(row.image_source) : '<span class="taxocsie-muted">&mdash;</span>') + '</td>';
-                    }
-                    if (hasKeywords) {
-                        html += '<td>' + (row.auto_link_keywords ? escHtml(row.auto_link_keywords) : '<span class="taxocsie-muted">&mdash;</span>') + '</td>';
-                    }
-                    html += '<td>' + escHtml(String(row.term_id)) + '</td>';
-                    html += '<td>' + escHtml(String(row.count)) + '</td>';
-                    $.each(metaKeys, function (k, key) {
-                        html += '<td>' + (row.meta[key] ? escHtml(row.meta[key]) : '<span class="taxocsie-muted">&mdash;</span>') + '</td>';
-                    });
-                    html += '</tr>';
-                });
-
-                html += '</tbody></table></div>';
-
-                $container.html(html).show();
-            },
-            error: function () {
-                showTaxocsieNotification('error', 'Request failed. Please try again.');
-            },
-            complete: function () {
-                $btn.prop('disabled', false).text('Preview');
-            }
-        });
-    });
-
-    $('#export-taxonomy').on('change', function () {
-        $('#export-preview-container').hide().empty();
-    });
-
-    $('#taxocsie-include-images').on('change', function () {
-        $('#export-preview-container').hide().empty();
+        }).always(updateExportBar);
     });
 
     // ============================================================
     // FILE UPLOAD HANDLING
     // ============================================================
     
-    var $uploadSection = $('#taxocsie-upload-section');
+    var $termImport = $('#taxocsie-import-panel');
     var $fileInput = $('#csv_file');
     var $fileStatus = $('#file-status');
 	var $columnMapper = $('#taxocsie-column-mapper');
@@ -1209,6 +1306,18 @@ jQuery(function ($) {
 			.toggleClass('is-ready', columnMappingValid)
 			.toggleClass('is-error', !columnMappingValid)
 			.text(duplicate ? taxocsieData.mappingDuplicate : ((hasName || hasPath) ? taxocsieData.mappingReady : taxocsieData.mappingNameOrPath));
+
+		$columnMappingRows.find('tr').each(function() {
+			var $select = $(this).find('select');
+			var matched = 'ignore' !== $select.val();
+			// Only an unknown column the user has not looked at yet asks for attention.
+			var open = !matched && $select.data('unknown');
+			$(this).find('.taxocsie-mapping-state')
+				.toggleClass('is-matched', matched)
+				.toggleClass('is-open', Boolean(open))
+				.text(matched ? taxocsieData.mappingMatched : (open ? taxocsieData.mappingChoose : taxocsieData.mappingIgnored));
+		});
+		updateImportReview();
 	}
 
 	function renderColumnMapper(headers) {
@@ -1238,9 +1347,11 @@ jQuery(function ($) {
 
 			var $row = $('<tr>');
 			var sourceLabel = header || ('#' + (index + 1));
+			// term_id and count are reference columns of our own export; imports always ignore them.
 			var $select = $('<select>')
 				.attr('name', 'column_mapping[' + index + ']')
-				.attr('aria-label', sourceLabel);
+				.attr('aria-label', sourceLabel)
+				.data('unknown', 'ignore' === suggested && ['term_id', 'count'].indexOf(normalized) === -1);
 
 			mappingFields.forEach(function(field) {
 				var locked = isLockedField(field[0]);
@@ -1249,7 +1360,8 @@ jQuery(function ($) {
 			});
 
 			$row.append($('<th scope="row">').text(sourceLabel));
-			$row.append($('<td>').append($select));
+			$row.append($('<td>').append($('<span aria-hidden="true">').text('→ '), $select));
+			$row.append($('<td>').append($('<span>', { class: 'taxocsie-mapping-state' })));
 			$columnMappingRows.append($row);
 		});
 
@@ -1266,7 +1378,7 @@ jQuery(function ($) {
 		$columnMappingStatus.removeClass('is-ready is-error').empty();
 	}
 
-	function readColumnMapper(file) {
+	function readColumnMapper(file, advance) {
 		resetColumnMapper();
 		if (!file || ($('#taxocsie-import-format').val() || 'csv') !== 'csv') return;
 		columnMappingPending = true;
@@ -1285,6 +1397,7 @@ jQuery(function ($) {
 				return;
 			}
 			renderColumnMapper(headers);
+			if (advance && $('#taxonomy').val()) goToImportStep(2);
 		};
 		reader.onerror = function() {
 			if (request !== columnMappingRequest) return;
@@ -1295,58 +1408,63 @@ jQuery(function ($) {
 		reader.readAsArrayBuffer(file.slice(0, 131072));
 	}
 
+    // The format follows the chosen file, so the picker accepts every available type.
     function updatePremiumImportFormat() {
         var format = $('#taxocsie-import-format').val() || 'csv';
-        var details = {
-            csv:  { name: 'CSV', accept: '.csv,.txt,text/csv,text/plain', formats: 'Supported formats: .csv and .txt' },
-            xlsx: { name: 'Excel', accept: '.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', formats: 'Supported format: .xlsx' },
-            json: { name: 'JSON', accept: '.json,application/json', formats: 'Supported format: .json' }
-        };
-        var selected = details[format] || details.csv;
+        var types = { csv: '.csv,.txt,text/csv,text/plain', xlsx: '.xlsx', json: '.json,application/json' };
+        var accept = $('#taxocsie-import-format option:not(:disabled)').map(function () { return types[this.value]; }).get();
 
-        $fileInput.attr('accept', selected.accept).val('');
-		resetColumnMapper();
-        $('#taxocsie-import-upload-title').text('Upload your ' + selected.name + ' file');
-        $('#taxocsie-upload-heading').text('Drag and drop your ' + selected.name + ' file here');
-        $('#taxocsie-upload-formats').text(selected.formats);
-        $('#taxocsie-file-button-label').text('Choose a ' + selected.name + ' file');
-        $('#taxocsie-review-file-label').text(selected.name + ' file');
-		$('.taxocsie-csv-only-note').toggle(format === 'csv');
-        $('.taxocsie-import-wizard__submit').html(
-            '<span class="dashicons dashicons-upload" aria-hidden="true"></span> Import ' + escHtml(selected.name)
-        );
-        resetFileStatus();
+        $fileInput.attr('accept', accept.join(','));
+        $('#taxocsie-upload-heading').text(fillText(taxocsieData.importDrop, formatName(format)));
+        $('.taxocsie-csv-only-note').prop('hidden', format !== 'csv');
+        $('.taxocsie-pro-format-note').prop('hidden', format === 'csv');
+        $termImport.find('.taxocsie-import-step[data-import-step="2"]').prop('disabled', format !== 'csv');
     }
 
-    $('#taxocsie-import-format').on('change', updatePremiumImportFormat);
+    $('#taxocsie-import-format').on('change', function () {
+        $fileInput.val('');
+        updatePremiumImportFormat();
+        resetFileStatus();
+    });
+
+    function showFileName($status, file) {
+        $status.empty();
+        if (file) {
+            $status.append(
+                $('<strong>').text(file.name),
+                $('<span>').text(' (' + (file.size / 1024 / 1024).toFixed(2) + ' MB)')
+            );
+        }
+    }
 
     function updateFileStatus(file) {
-        var fileName = file.name;
-        var fileSize = (file.size / 1024 / 1024).toFixed(2);
-        var icon = fileSize > 5 ? 'dashicons-warning' : 'dashicons-yes-alt';
-        var color = fileSize > 5 ? '#f56e28' : '#46b450';
-        
-        $fileStatus.html(
-            '<span class="dashicons ' + icon + '" style="color: ' + color + ';"></span>' +
-            '<span class="taxocsie-file-name">' + escHtml(fileName) + '</span>' +
-            '<span class="taxocsie-file-size">(' + fileSize + ' MB)</span>'
-        );
+        var extension = String(file.name).split('.').pop().toLowerCase();
+        var format = 'txt' === extension ? 'csv' : extension;
+        var $option = $('#taxocsie-import-format option').filter(function () { return this.value === format; });
+        if (!$option.length || $option.prop('disabled')) {
+            $fileInput.val('');
+            resetFileStatus();
+            showTaxocsieNotification('error', $option.length ? taxocsieData.importProFormat : taxocsieData.importWrongType);
+            return;
+        }
+        $('#taxocsie-import-format').val(format);
+        updatePremiumImportFormat();
 
+        showFileName($fileStatus, file);
         updateImportWizard();
-		readColumnMapper(file);
-        
-        if (fileSize > 5) {
+		readColumnMapper(file, true);
+        if ('csv' !== format && $('#taxonomy').val()) {
+            goToImportStep(3);
+        }
+
+        if (file.size > 5 * 1024 * 1024) {
             showTaxocsieNotification('info', taxocsieData.largeFileWarning);
         }
     }
 
     function resetFileStatus() {
-        $fileStatus.html(
-            '<span class="dashicons dashicons-media-spreadsheet"></span>' +
-            '<span class="taxocsie-file-empty">No file selected</span>'
-        );
+        showFileName($fileStatus, null);
 		resetColumnMapper();
-
         updateImportWizard();
     }
 
@@ -1358,18 +1476,17 @@ jQuery(function ($) {
         var input = $fileInput[0];
         var hasFile = Boolean(input && input.files && input.files.length);
 
-        if (!hasTaxonomy && currentImportStep > 1) currentImportStep = 1;
-        if (!hasFile && currentImportStep > 2) currentImportStep = 2;
+        if (!hasTaxonomy || !hasFile) currentImportStep = 1;
 
         renderImportStep();
         updateImportReview();
     }
 
     function renderImportStep() {
-        var $steps = $('.taxocsie-import-step');
+        var $steps = $termImport.find('.taxocsie-import-step');
 
-        $('.taxocsie-import-stage').attr('hidden', true).removeClass('is-active');
-        $('[data-import-stage="' + currentImportStep + '"]').removeAttr('hidden').addClass('is-active');
+        $termImport.find('.taxocsie-import-stage').attr('hidden', true).removeClass('is-active');
+        $termImport.find('[data-import-stage="' + currentImportStep + '"]').removeAttr('hidden').addClass('is-active');
 
         $steps.removeClass('is-active is-complete').removeAttr('aria-current');
         $steps.each(function() {
@@ -1386,12 +1503,79 @@ jQuery(function ($) {
 
         $('#taxocsie-review-taxonomy').text($('#taxonomy').val() ? $selected.text() : '—');
         $('#taxocsie-review-file').text(file ? file.name : '—');
+
+        var used = $columnMappingRows.find('select').filter(function () { return this.value !== 'ignore'; });
+        var labels = used.map(function () { return $(this).find('option:selected').text(); }).get();
+        var ignored = $columnMappingRows.find('select').length - labels.length;
+        $('#taxocsie-review-columns').text((labels.join(', ') || '—') + (ignored ? ' ' + fillText(taxocsieData.importIgnored, ignored) : ''));
+    }
+
+    function premiumImportData(action) {
+        var formData = new FormData();
+        formData.append('action', action);
+        formData.append('nonce', taxocsieData.premiumFormatsNonce);
+        formData.append('taxonomy', $('#taxonomy').val());
+        formData.append('format', $('#taxocsie-import-format').val());
+        formData.append('csv_file', $fileInput[0].files[0]);
+        return formData;
+    }
+
+    function importCheckData() {
+        if (($('#taxocsie-import-format').val() || 'csv') !== 'csv') {
+            return premiumImportData(taxocsieData.premiumCheckAction);
+        }
+        var formData = new FormData($('#taxocsie-import-wizard-form')[0]);
+        // This field starts the real import on any admin request.
+        formData.delete('taxonomy_import_csv');
+        formData.append('action', 'taxocsie_check_import');
+        return formData;
+    }
+
+    // Fills the counts of a Check step. A failed check never blocks the import itself.
+    function runImportCheck($box, formData) {
+        var request = (Number($box.data('request')) || 0) + 1;
+        var $tiles = $box.find('.taxocsie-import-tiles').prop('hidden', true);
+        var $note = $box.find('.taxocsie-import-check__note').prop('hidden', false).removeClass('is-error').text(taxocsieData.checkRunning);
+
+        $box.data('request', request);
+        $.ajax({
+            url: taxocsieData.ajaxUrl,
+            type: 'POST',
+            data: formData,
+            processData: false,
+            contentType: false,
+            timeout: 300000
+        }).done(function (response) {
+            if (request !== $box.data('request')) {
+                return;
+            }
+            if (!response || !response.success) {
+                $note.addClass('is-error').text(premiumFormatError({ responseJSON: response }, taxocsieData.error));
+                return;
+            }
+            $box.find('[data-check]').each(function () {
+                $(this).text((Number(response.data[$(this).data('check')]) || 0).toLocaleString());
+            });
+            $tiles.prop('hidden', false);
+            var reasons = response.data.reasons || [];
+            $note.prop('hidden', !reasons.length).text(reasons.length ? fillText(taxocsieData.checkSkipped, reasons.join(' · ')) : '');
+        }).fail(function (xhr) {
+            if (request === $box.data('request')) {
+                $note.addClass('is-error').text(premiumFormatError(xhr, taxocsieData.error));
+            }
+        });
     }
 
     function goToImportStep(targetStep) {
         var hasTaxonomy = Boolean($('#taxonomy').val());
         var input = $fileInput[0];
         var file = input && input.files ? input.files[0] : null;
+        var isCsv = ($('#taxocsie-import-format').val() || 'csv') === 'csv';
+
+        // Excel and JSON files have fixed field names, so there is nothing to match.
+        if (targetStep === 2 && !isCsv) {
+            targetStep = currentImportStep === 1 ? 3 : 1;
+        }
 
         if (targetStep > 1 && !hasTaxonomy) {
             showTaxocsieNotification('error', taxocsieData.chooseDestination);
@@ -1401,15 +1585,23 @@ jQuery(function ($) {
             return;
         }
 
-        if (targetStep > 2 && !file) {
+        if (targetStep > 1 && !file) {
             showTaxocsieNotification('error', taxocsieData.chooseImportFile);
-            currentImportStep = 2;
+            currentImportStep = 1;
             renderImportStep();
 			$fileInput.trigger('focus');
             return;
         }
 
-		if (targetStep > 2 && ($('#taxocsie-import-format').val() || 'csv') === 'csv' && (columnMappingPending || !columnMappingValid)) {
+		// The header could not be read: there are no columns to show, only another file helps.
+		if (targetStep > 1 && isCsv && !columnMappingPending && !$columnMappingRows.children().length) {
+			showTaxocsieNotification('error', taxocsieData.headerReadFailed);
+			currentImportStep = 1;
+			renderImportStep();
+			return;
+		}
+
+		if (targetStep > 2 && isCsv && (columnMappingPending || !columnMappingValid)) {
 			showTaxocsieNotification('warning', columnMappingPending ? taxocsieData.mappingReading : ($columnMappingStatus.text() || taxocsieData.mappingNameRequired));
 			currentImportStep = 2;
 			renderImportStep();
@@ -1420,27 +1612,27 @@ jQuery(function ($) {
         currentImportStep = Math.max(1, Math.min(3, targetStep));
         renderImportStep();
         updateImportReview();
-		$('[data-import-stage="' + currentImportStep + '"] h2').first().attr('tabindex', '-1').trigger('focus');
+        if (currentImportStep === 3) {
+            runImportCheck($('#taxocsie-import-check'), importCheckData());
+        }
+		$termImport.find('[data-import-stage="' + currentImportStep + '"] h2').first().attr('tabindex', '-1').trigger('focus');
     }
 
-    // Drag and drop events
-    $uploadSection.on('dragover', function(e) {
+    // Drag and drop, shared by the term and user upload areas
+    $('.taxocsie-upload-section').on('dragover', function(e) {
         e.preventDefault();
         $(this).addClass('dragover');
-    });
-
-    $uploadSection.on('dragleave', function(e) {
+    }).on('dragleave', function(e) {
         e.preventDefault();
         $(this).removeClass('dragover');
-    });
-
-    $uploadSection.on('drop', function(e) {
+    }).on('drop', function(e) {
         e.preventDefault();
         $(this).removeClass('dragover');
         var files = e.originalEvent.dataTransfer.files;
         if (files.length > 0) {
-            $fileInput[0].files = files;
-            updateFileStatus(files[0]);
+            var input = $(this).find('input[type="file"]')[0];
+            input.files = files;
+            $(input).trigger('change');
         }
     });
 
@@ -1452,7 +1644,10 @@ jQuery(function ($) {
         }
     });
 
-	$columnMappingRows.on('change', 'select', updateColumnMappingState);
+	$columnMappingRows.on('change', 'select', function() {
+		$(this).data('unknown', false);
+		updateColumnMappingState();
+	});
 
     $('#taxonomy').on('change', updateImportWizard);
     // The mapper lists the chosen taxonomy's custom fields, so rebuild it when the destination changes.
@@ -1461,7 +1656,7 @@ jQuery(function ($) {
         if (chosen) readColumnMapper(chosen);
     });
 
-    $(document).on('click', '.taxocsie-import-step', function() {
+    $termImport.on('click', '.taxocsie-import-step', function() {
         goToImportStep(Number($(this).data('import-step')));
     });
 
@@ -1471,13 +1666,6 @@ jQuery(function ($) {
 
     $(document).on('click', '.taxocsie-wizard-back', function() {
         goToImportStep(Number($(this).data('previous-step')));
-    });
-
-    $uploadSection.on('keydown', function(e) {
-        if (e.key === 'Enter' || e.key === ' ') {
-            e.preventDefault();
-            $fileInput.trigger('click');
-        }
     });
 
     $('#taxocsie-import-wizard-form').on('submit', function(event) {
@@ -1493,11 +1681,7 @@ jQuery(function ($) {
 		}
 
         $form.addClass('is-submitting');
-        $('[data-import-step="3"]').addClass('is-active');
-        $button.prop('disabled', true).html(
-            '<span class="dashicons dashicons-update taxocsie-spin" aria-hidden="true"></span> ' +
-            escHtml(taxocsieData.importing || 'Importing...')
-        );
+        $button.prop('disabled', true).text(taxocsieData.importing);
 
         if (format === 'csv') {
             return;
@@ -1507,22 +1691,15 @@ jQuery(function ($) {
         var input = $fileInput[0];
         if (!input || !input.files || !input.files[0]) {
             $form.removeClass('is-submitting');
-            $button.prop('disabled', false).text('Import');
+            $button.prop('disabled', false).text(taxocsieData.importStart);
             showTaxocsieNotification('error', taxocsieData.chooseImportFile);
             return;
         }
 
-        var formData = new FormData();
-        formData.append('action', taxocsieData.premiumImportAction);
-        formData.append('nonce', taxocsieData.premiumFormatsNonce);
-        formData.append('taxonomy', $('#taxonomy').val());
-        formData.append('format', format);
-        formData.append('csv_file', input.files[0]);
-
         $.ajax({
             url: taxocsieData.ajaxUrl,
             type: 'POST',
-            data: formData,
+            data: premiumImportData(taxocsieData.premiumImportAction),
             processData: false,
             contentType: false,
             timeout: 300000
@@ -1537,16 +1714,25 @@ jQuery(function ($) {
         }).fail(function (response) {
             showTaxocsieNotification('error', premiumFormatError(response, 'The import request failed.'));
         }).always(function () {
-            var names = { xlsx: 'Excel', json: 'JSON' };
             $form.removeClass('is-submitting');
-            $button.prop('disabled', false).html(
-                '<span class="dashicons dashicons-upload" aria-hidden="true"></span> Import ' + escHtml(names[format] || 'file')
-            );
+            $button.prop('disabled', false).text(taxocsieData.importStart);
         });
     });
 
     updatePremiumImportFormat();
     updateImportWizard();
+
+    // Shared with manager-users.js.
+    window.taxocsieManager = {
+        notify: showTaxocsieNotification,
+        fillText: fillText,
+        formatName: formatName,
+        showFileName: showFileName,
+        errorText: premiumFormatError,
+        readHeaders: function (buffer) { return parseImportCsvHeader(decodeImportBytes(buffer)); },
+        normalizeHeader: normalizeImportHeader,
+        runImportCheck: runImportCheck
+    };
 
     // ============================================================
     // DEMO GENERATOR FUNCTIONALITY
@@ -2434,6 +2620,7 @@ jQuery(function ($) {
 
     renderTaxonomyTable();
     enhanceTaxocsieTables(document);
+    activateManagerPanel($('.taxocsie-manager-actions:not([hidden]) .taxocsie-manager-action.is-active'), false);
 
     if (window.MutationObserver) {
         var taxocsieTableObserver = new MutationObserver(function (mutations) {

@@ -154,11 +154,11 @@ final class TermAuditLog {
 		$format = get_option( 'date_format' ) . ' ' . get_option( 'time_format' );
 		$labels = self::labels();
 		?>
-		<section class="taxocsie-audit" id="taxocsie-term-history" aria-labelledby="taxocsie-audit-title">
+		<section class="taxocsie-audit taxocsie-ui-card" id="taxocsie-term-history" aria-labelledby="taxocsie-audit-title">
 			<h2 id="taxocsie-audit-title"><?php esc_html_e( 'Recent term changes', 'taxonomy-csv-import-export' ); ?></h2>
 			<p class="description"><?php esc_html_e( 'One record of who deleted, edited, moved, merged or cleaned up terms. A deleted term can be restored while its snapshot is kept; other changes are only recorded here. Merges, unused-term cleanups and imports have their own undo on their own pages.', 'taxonomy-csv-import-export' ); ?></p>
 			<div class="taxocsie-audit__scroll">
-			<table class="widefat striped">
+			<table class="widefat">
 				<thead>
 					<tr>
 						<th scope="col"><?php esc_html_e( 'When', 'taxonomy-csv-import-export' ); ?></th>

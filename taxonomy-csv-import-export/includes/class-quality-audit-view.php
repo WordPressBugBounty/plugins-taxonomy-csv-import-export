@@ -32,27 +32,34 @@ final class QualityAuditView {
 		$tab = in_array( $tab, array( 'audit', 'metadata', 'rules' ), true ) ? $tab : 'audit';
 		$pro = QualityAudit::is_pro();
 
-		$tabs = array(
+		$tabs = array();
+		foreach ( array(
 			'audit'    => __( 'Audit', 'taxonomy-csv-import-export' ),
 			'metadata' => __( 'Term fields', 'taxonomy-csv-import-export' ),
 			'rules'    => __( 'Rules', 'taxonomy-csv-import-export' ),
-		);
+		) as $key => $label ) {
+			$tabs[] = array(
+				'label'  => $label,
+				'url'    => QualityAudit::page_url( 'audit' === $key ? array() : array( 'tab' => $key ) ),
+				'active' => $tab === $key,
+				'pro'    => 'rules' === $key && ! $pro,
+			);
+		}
+		$taxonomies = QualityAudit::taxonomies();
 		?>
-		<div class="wrap taxocsie-qa">
-			<header class="taxocsie-qa__head">
-				<h1><?php esc_html_e( 'Quality Audit', 'taxonomy-csv-import-export' ); ?></h1>
-				<p class="taxocsie-qa__lead"><?php esc_html_e( 'A read-only health check for your taxonomies. Nothing here changes a term: you review the findings and fix what matters in the normal edit screens.', 'taxonomy-csv-import-export' ); ?></p>
-			</header>
-			<nav class="taxocsie-qa__tabs" aria-label="<?php esc_attr_e( 'Quality Audit sections', 'taxonomy-csv-import-export' ); ?>">
-				<?php foreach ( $tabs as $key => $label ) : ?>
-					<a class="taxocsie-qa__tab<?php echo $tab === $key ? ' is-active' : ''; ?>" href="<?php echo esc_url( QualityAudit::page_url( 'audit' === $key ? array() : array( 'tab' => $key ) ) ); ?>"<?php echo $tab === $key ? ' aria-current="page"' : ''; ?>>
-						<?php echo esc_html( $label ); ?>
-						<?php if ( 'rules' === $key && ! $pro ) : ?>
-							<span class="taxocsie-qa__pro"><?php esc_html_e( 'Pro', 'taxonomy-csv-import-export' ); ?></span>
-						<?php endif; ?>
-					</a>
-				<?php endforeach; ?>
-			</nav>
+		<div class="wrap taxocsie-ui taxocsie-qa">
+			<?php
+			AdminPage::header(
+				array(
+					'title'       => __( 'Quality Audit', 'taxonomy-csv-import-export' ),
+					'description' => __( 'Scan a taxonomy and fix the most important problems first. The scan never changes a term.', 'taxonomy-csv-import-export' ),
+					'tabs'        => $tabs,
+					'actions'     => 'audit' === $tab && $taxonomies ? static function () use ( $pro, $taxonomies ) {
+						self::report_button( $pro, self::selected_taxonomy( $taxonomies ) );
+					} : null,
+				)
+			);
+			?>
 			<?php
 			if ( 'metadata' === $tab ) {
 				self::render_metadata();
@@ -63,6 +70,34 @@ final class QualityAuditView {
 			}
 			?>
 		</div>
+		<?php
+	}
+
+	/**
+	 * The taxonomy chosen in the URL, or the first one the user manages.
+	 *
+	 * @param array<string,\WP_Taxonomy> $taxonomies Taxonomies the user manages, by name.
+	 */
+	private static function selected_taxonomy( array $taxonomies ): string {
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only filter.
+		$taxonomy = isset( $_GET['taxonomy'] ) ? sanitize_key( wp_unslash( $_GET['taxonomy'] ) ) : 'category';
+		return isset( $taxonomies[ $taxonomy ] ) ? $taxonomy : (string) key( $taxonomies );
+	}
+
+	/** Download link in the page header; without Pro it opens the Rules tab, which explains Pro. */
+	private static function report_button( bool $pro, string $taxonomy ): void {
+		$url = $pro ? wp_nonce_url(
+			add_query_arg(
+				array(
+					'action'   => QualityAudit::CSV_ACTION,
+					'taxonomy' => $taxonomy,
+				),
+				admin_url( 'admin-post.php' )
+			),
+			QualityAudit::CSV_ACTION
+		) : QualityAudit::page_url( array( 'tab' => 'rules' ) );
+		?>
+		<a class="button" href="<?php echo esc_url( $url ); ?>"><?php echo esc_html( $pro ? __( 'Download CSV report', 'taxonomy-csv-import-export' ) : __( 'CSV report and rules: Pro', 'taxonomy-csv-import-export' ) ); ?></a>
 		<?php
 	}
 
@@ -94,8 +129,7 @@ final class QualityAuditView {
 			return;
 		}
 		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- Read-only filters.
-		$taxonomy = isset( $_GET['taxonomy'] ) ? sanitize_key( wp_unslash( $_GET['taxonomy'] ) ) : 'category';
-		$taxonomy = isset( $taxonomies[ $taxonomy ] ) ? $taxonomy : (string) key( $taxonomies );
+		$taxonomy = self::selected_taxonomy( $taxonomies );
 		$notice   = isset( $_GET['notice'] ) ? sanitize_key( wp_unslash( $_GET['notice'] ) ) : '';
 		// phpcs:enable
 
@@ -128,7 +162,7 @@ final class QualityAuditView {
 			<div class="notice notice-success inline"><p><?php esc_html_e( 'Saved.', 'taxonomy-csv-import-export' ); ?></p></div>
 		<?php endif; ?>
 
-		<form method="get" action="<?php echo esc_url( admin_url( 'admin.php' ) ); ?>" class="taxocsie-qa__scanbar" data-qa-scanbar>
+		<form method="get" action="<?php echo esc_url( admin_url( 'admin.php' ) ); ?>" class="taxocsie-qa__scanbar taxocsie-ui-card" data-qa-scanbar>
 			<input type="hidden" name="page" value="<?php echo esc_attr( QualityAudit::PAGE ); ?>">
 			<div class="taxocsie-qa__field">
 				<label for="taxocsie-qa-taxonomy"><?php esc_html_e( 'Taxonomy', 'taxonomy-csv-import-export' ); ?></label>
@@ -138,9 +172,8 @@ final class QualityAuditView {
 					<?php endforeach; ?>
 				</select>
 			</div>
-			<noscript><button type="submit" class="button"><?php esc_html_e( 'Scan', 'taxonomy-csv-import-export' ); ?></button></noscript>
+			<button type="submit" class="button button-primary"><?php esc_html_e( 'Scan again', 'taxonomy-csv-import-export' ); ?></button>
 			<p class="taxocsie-qa__scaninfo">
-				<span class="dashicons dashicons-clock" aria-hidden="true"></span>
 				<?php
 				echo esc_html(
 					sprintf(
@@ -151,30 +184,7 @@ final class QualityAuditView {
 					)
 				);
 				?>
-				<a href="<?php echo esc_url( QualityAudit::page_url( array( 'taxonomy' => $taxonomy ) ) ); ?>"><?php esc_html_e( 'Scan again', 'taxonomy-csv-import-export' ); ?></a>
 			</p>
-			<div class="taxocsie-qa__scanactions">
-				<?php if ( $pro ) : ?>
-					<a class="button" href="
-					<?php
-					echo esc_url(
-						wp_nonce_url(
-							add_query_arg(
-								array(
-									'action'   => QualityAudit::CSV_ACTION,
-									'taxonomy' => $taxonomy,
-								),
-								admin_url( 'admin-post.php' )
-							),
-							QualityAudit::CSV_ACTION
-						)
-					);
-					?>
-											"><span class="dashicons dashicons-download" aria-hidden="true"></span> <?php esc_html_e( 'Download CSV report', 'taxonomy-csv-import-export' ); ?></a>
-				<?php else : ?>
-					<a class="button" href="<?php echo esc_url( QualityAudit::page_url( array( 'tab' => 'rules' ) ) ); ?>"><?php esc_html_e( 'CSV report and rules: Pro', 'taxonomy-csv-import-export' ); ?></a>
-				<?php endif; ?>
-			</div>
 		</form>
 
 		<?php if ( $scan['truncated'] ) : ?>
@@ -213,6 +223,7 @@ final class QualityAuditView {
 				<p class="taxocsie-qa__good"><span class="dashicons dashicons-yes-alt" aria-hidden="true"></span> <?php esc_html_e( 'No high or medium issues. What is left is housekeeping.', 'taxonomy-csv-import-export' ); ?></p>
 			<?php endif; ?>
 
+			<section class="taxocsie-ui-card">
 			<div class="taxocsie-qa__filters" role="search" aria-label="<?php esc_attr_e( 'Filter the issues', 'taxonomy-csv-import-export' ); ?>">
 				<div class="taxocsie-qa__field taxocsie-qa__field--grow">
 					<label for="taxocsie-qa-search"><?php esc_html_e( 'Search', 'taxonomy-csv-import-export' ); ?></label>
@@ -250,7 +261,7 @@ final class QualityAuditView {
 			<?php endif; ?>
 
 			<div class="taxocsie-audit__scroll taxocsie-audit taxocsie-audit--flush taxocsie-qa__tablewrap">
-				<table class="widefat striped taxocsie-enhanced-table taxocsie-qa-table taxocsie-qa-table--audit" data-page-sizes="10,25,50,100" data-page-size="10">
+				<table class="widefat taxocsie-enhanced-table taxocsie-qa-table taxocsie-qa-table--audit" data-page-sizes="10,25,50,100" data-page-size="10">
 					<thead>
 						<tr>
 							<th scope="col"><?php esc_html_e( 'Severity', 'taxonomy-csv-import-export' ); ?></th>
@@ -311,6 +322,7 @@ final class QualityAuditView {
 			<div class="taxocsie-qa__nomatch" data-qa-nomatch hidden>
 				<?php self::empty_state( 'dashicons-filter', __( 'Nothing matches these filters', 'taxonomy-csv-import-export' ), __( 'Try a different word, or clear the filters to see every issue.', 'taxonomy-csv-import-export' ), '', true ); ?>
 			</div>
+			</section>
 		</div>
 		<?php
 	}
@@ -377,7 +389,7 @@ final class QualityAuditView {
 			<div class="notice notice-warning inline"><p><?php esc_html_e( 'Only the 400 most used fields are listed.', 'taxonomy-csv-import-export' ); ?></p></div>
 		<?php endif; ?>
 
-		<div class="taxocsie-qa-filterable" data-qa-root="metadata">
+		<div class="taxocsie-qa-filterable taxocsie-ui-card" data-qa-root="metadata">
 			<div class="taxocsie-qa__filters" role="search" aria-label="<?php esc_attr_e( 'Filter the fields', 'taxonomy-csv-import-export' ); ?>">
 				<div class="taxocsie-qa__field taxocsie-qa__field--grow">
 					<label for="taxocsie-qa-search"><?php esc_html_e( 'Search', 'taxonomy-csv-import-export' ); ?></label>
@@ -400,7 +412,7 @@ final class QualityAuditView {
 			<p class="taxocsie-qa__result" data-qa-result aria-live="polite"></p>
 
 			<div class="taxocsie-audit__scroll taxocsie-audit taxocsie-audit--flush taxocsie-qa__tablewrap">
-				<table class="widefat striped taxocsie-enhanced-table taxocsie-qa-table" data-page-sizes="10,25,50,100" data-page-size="10">
+				<table class="widefat taxocsie-enhanced-table taxocsie-qa-table" data-page-sizes="10,25,50,100" data-page-size="10">
 					<thead>
 						<tr>
 							<th scope="col"><?php esc_html_e( 'Field key', 'taxonomy-csv-import-export' ); ?></th>
@@ -449,8 +461,8 @@ final class QualityAuditView {
 			<p class="taxocsie-qa__intro"><?php esc_html_e( 'The scan is free. Rules let you turn your own naming and content policy into audit checks.', 'taxonomy-csv-import-export' ); ?></p>
 			<div class="taxocsie-qa__cards">
 				<?php foreach ( $all as $card ) : ?>
-					<section class="taxocsie-qa__card is-locked">
-						<h2><?php echo esc_html( $card[0] ); ?> <span class="taxocsie-qa__pro"><?php esc_html_e( 'Pro', 'taxonomy-csv-import-export' ); ?></span></h2>
+					<section class="taxocsie-qa__card taxocsie-ui-card is-locked">
+						<h2><?php echo esc_html( $card[0] ); ?> <span class="taxocsie-action-pro"><?php esc_html_e( 'PRO', 'taxonomy-csv-import-export' ); ?></span></h2>
 						<p><?php echo esc_html( $card[1] ); ?></p>
 					</section>
 				<?php endforeach; ?>
@@ -504,11 +516,11 @@ final class QualityAuditView {
 				<span class="description"><?php esc_html_e( 'none yet', 'taxonomy-csv-import-export' ); ?></span>
 			<?php endif; ?>
 		</p>
-		<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="taxocsie-qa__rules">
+		<form id="taxocsie-qa-rules" method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
 			<input type="hidden" name="action" value="<?php echo esc_attr( QualityAudit::RULES_ACTION ); ?>">
 			<?php wp_nonce_field( QualityAudit::RULES_ACTION ); ?>
 			<div class="taxocsie-qa__cards">
-				<section class="taxocsie-qa__card">
+				<section class="taxocsie-qa__card taxocsie-ui-card">
 					<h2><?php esc_html_e( 'Names', 'taxonomy-csv-import-export' ); ?></h2>
 					<div class="taxocsie-qa__field">
 						<label for="taxocsie-rule-max"><?php esc_html_e( 'Longest name', 'taxonomy-csv-import-export' ); ?></label>
@@ -529,7 +541,7 @@ final class QualityAuditView {
 					</div>
 				</section>
 
-				<section class="taxocsie-qa__card">
+				<section class="taxocsie-qa__card taxocsie-ui-card">
 					<h2><?php esc_html_e( 'Content', 'taxonomy-csv-import-export' ); ?></h2>
 					<div class="taxocsie-qa__field taxocsie-qa__check">
 						<label><input type="checkbox" name="require_description" value="1" <?php checked( ! empty( $rules['require_description'] ) ); ?>> <span><?php esc_html_e( 'Every term needs a description', 'taxonomy-csv-import-export' ); ?></span></label>
@@ -541,7 +553,7 @@ final class QualityAuditView {
 					</div>
 				</section>
 
-				<section class="taxocsie-qa__card">
+				<section class="taxocsie-qa__card taxocsie-ui-card">
 					<h2><?php esc_html_e( 'Allowed names', 'taxonomy-csv-import-export' ); ?></h2>
 					<div class="taxocsie-qa__field">
 						<label for="taxocsie-rule-vocab-tax"><?php esc_html_e( 'Apply to', 'taxonomy-csv-import-export' ); ?></label>
@@ -559,7 +571,7 @@ final class QualityAuditView {
 					</div>
 				</section>
 
-				<section class="taxocsie-qa__card">
+				<section class="taxocsie-qa__card taxocsie-ui-card">
 					<h2><?php esc_html_e( 'Weekly summary', 'taxonomy-csv-import-export' ); ?></h2>
 					<div class="taxocsie-qa__field taxocsie-qa__check">
 						<label><input type="checkbox" name="weekly_email" value="1" <?php checked( ! empty( $rules['weekly_email'] ) ); ?>> <span><?php echo esc_html( sprintf( /* translators: %s: site admin email address. */ __( 'Email issue counts to %s every week', 'taxonomy-csv-import-export' ), (string) get_option( 'admin_email' ) ) ); ?></span></label>
@@ -567,8 +579,11 @@ final class QualityAuditView {
 					</div>
 				</section>
 			</div>
-			<p class="taxocsie-qa__savebar"><?php submit_button( __( 'Save rules', 'taxonomy-csv-import-export' ), 'primary', 'submit', false ); ?> <a href="<?php echo esc_url( QualityAudit::page_url() ); ?>"><?php esc_html_e( 'Back to the audit', 'taxonomy-csv-import-export' ); ?></a></p>
 		</form>
+		<div class="taxocsie-ui-bar">
+			<span class="taxocsie-ui-bar__note"><?php esc_html_e( 'Rules apply the next time you scan.', 'taxonomy-csv-import-export' ); ?></span>
+			<button type="submit" form="taxocsie-qa-rules" class="button button-primary"><?php esc_html_e( 'Save rules', 'taxonomy-csv-import-export' ); ?></button>
+		</div>
 		<?php
 	}
 }

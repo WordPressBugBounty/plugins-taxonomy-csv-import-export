@@ -256,7 +256,7 @@ final class Freemius {
 	public static function render_settings_page(): void {
 		self::guard_admin_page();
 		?>
-		<div class="taxocsie-wrap taxocsie-settings-wrap tw-max-w-none tw-py-6 tw-pr-5">
+		<div class="wrap taxocsie-ui taxocsie-settings">
 			<?php if ( class_exists( 'TaxoCSIE\\Settings' ) ) : ?>
 				<?php Settings::render_form(); ?>
 			<?php endif; ?>
@@ -293,20 +293,29 @@ final class Freemius {
 	public static function render_account_page(): void {
 		self::guard_admin_page();
 
-		$sdk = self::sdk();
-		if ( null !== $sdk && self::has_active_license() && is_callable( array( $sdk, '_account_page_render' ) ) ) {
+		$sdk         = self::sdk();
+		$has_account = null !== $sdk && self::has_active_license() && is_callable( array( $sdk, '_account_page_render' ) );
+		echo '<div class="wrap taxocsie-ui taxocsie-account">';
+		AdminPage::header(
+			array(
+				'title'       => $has_account ? __( 'Account', 'taxonomy-csv-import-export' ) : __( 'Activate License', 'taxonomy-csv-import-export' ),
+				'description' => $has_account ? __( 'Your plan and license.', 'taxonomy-csv-import-export' ) : __( 'Enter the license key from your purchase email to activate Pro.', 'taxonomy-csv-import-export' ),
+			)
+		);
+		if ( $has_account ) {
+			// Freemius prints its own markup; admin-ui.css gives it the look of the other screens.
 			$sdk->_account_page_render();
+			echo '</div>';
 			return;
 		}
 
-		echo '<div class="wrap"><h1>' . esc_html__( 'Activate WP Taxonomy Manager Pro', 'taxonomy-csv-import-export' ) . '</h1>';
-		echo '<p>' . esc_html__( 'Enter the license key from your purchase email to activate Pro.', 'taxonomy-csv-import-export' ) . '</p>';
+		echo '<section class="taxocsie-ui-card taxocsie-ui-stack"><h2>' . esc_html__( 'License', 'taxonomy-csv-import-export' ) . '</h2>';
 		if ( null !== $sdk && is_callable( array( $sdk, '_add_license_activation_dialog_box' ) ) && is_callable( array( $sdk, 'get_unique_affix' ) ) ) {
 			$trigger_class = 'activate-license-trigger ' . $sdk->get_unique_affix();
-			echo '<p><button type="button" class="button button-primary ' . esc_attr( $trigger_class ) . '">' . esc_html__( 'Enter license key', 'taxonomy-csv-import-export' ) . '</button></p>';
+			echo '<div><button type="button" class="button button-primary ' . esc_attr( $trigger_class ) . '">' . esc_html__( 'Enter license key', 'taxonomy-csv-import-export' ) . '</button></div></section>';
 			$sdk->_add_license_activation_dialog_box();
 		} else {
-			echo '<div class="notice notice-error inline"><p>' . esc_html__( 'License activation is temporarily unavailable. Please check the Freemius SDK installation.', 'taxonomy-csv-import-export' ) . '</p></div>';
+			echo '<div class="notice notice-error inline"><p>' . esc_html__( 'License activation is temporarily unavailable. Please check the Freemius SDK installation.', 'taxonomy-csv-import-export' ) . '</p></div></section>';
 		}
 		echo '</div>';
 	}

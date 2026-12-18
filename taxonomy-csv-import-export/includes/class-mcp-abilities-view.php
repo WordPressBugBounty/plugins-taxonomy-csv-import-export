@@ -24,11 +24,16 @@ final class McpAbilitiesView {
 		$settings = McpAbilities::settings();
 		$enabled  = self::enabled_ability_names( $settings, $pro );
 		?>
-		<div class="wrap taxocsie-mcp">
-			<header class="taxocsie-mcp__head">
-				<h1><?php esc_html_e( 'MCP Abilities', 'taxonomy-csv-import-export' ); ?></h1>
-				<p class="taxocsie-mcp__lead"><?php esc_html_e( 'Let AI agents such as Claude work with any post type or taxonomy on this site, including ones registered by other plugins or your theme. Pick what to share below. The WordPress MCP Adapter turns each choice into tools an MCP client can call. Agents act as the signed-in user, so they can never do more than that user is allowed to.', 'taxonomy-csv-import-export' ); ?></p>
-			</header>
+		<div class="wrap taxocsie-ui taxocsie-mcp">
+			<?php
+			AdminPage::header(
+				array(
+					'title'       => __( 'MCP Abilities', 'taxonomy-csv-import-export' ),
+					'description' => __( 'Choose what AI tools may read or change. They act as the signed-in user and can never do more than that user.', 'taxonomy-csv-import-export' ),
+					'tabs'        => self::tabs( McpAbilities::PAGE ),
+				)
+			);
+			?>
 
 			<?php // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Display-only notice. ?>
 			<?php if ( isset( $_GET['updated'] ) ) : ?>
@@ -36,25 +41,21 @@ final class McpAbilitiesView {
 			<?php endif; ?>
 
 			<div class="taxocsie-mcp__status">
-				<?php
-				self::status_tile(
-					$api,
-					__( 'Abilities API', 'taxonomy-csv-import-export' ),
-					$api ? __( 'Available in this WordPress version.', 'taxonomy-csv-import-export' ) : __( 'Needs WordPress 6.9 or later. Update WordPress to use this add-on.', 'taxonomy-csv-import-export' )
-				);
-				self::status_tile(
-					$adapter,
-					__( 'MCP Adapter', 'taxonomy-csv-import-export' ),
-					$adapter ? __( 'Active. Your choices are offered as MCP tools.', 'taxonomy-csv-import-export' ) : __( 'Not detected. Install and activate the WordPress MCP Adapter plugin; this add-on does nothing without it.', 'taxonomy-csv-import-export' ),
-					$adapter ? '' : 'https://github.com/WordPress/mcp-adapter'
-				);
-				self::status_tile(
-					count( $enabled ) > 0,
-					__( 'Shared abilities', 'taxonomy-csv-import-export' ),
-					/* translators: %s: number of abilities. */
-					sprintf( _n( '%s ability is shared.', '%s abilities are shared.', count( $enabled ), 'taxonomy-csv-import-export' ), number_format_i18n( count( $enabled ) ) )
-				);
-				?>
+				<section class="taxocsie-ui-card taxocsie-ui-stack">
+					<h2><?php esc_html_e( 'Abilities API', 'taxonomy-csv-import-export' ); ?></h2>
+					<div><?php AdminPage::pill( $api ? __( 'Available', 'taxonomy-csv-import-export' ) : __( 'Not available', 'taxonomy-csv-import-export' ), $api ? 'ok' : 'medium' ); ?></div>
+					<?php if ( ! $api ) : ?>
+						<p class="taxocsie-ui-hint"><?php esc_html_e( 'Needs WordPress 6.9 or later. Update WordPress to use this add-on.', 'taxonomy-csv-import-export' ); ?></p>
+					<?php endif; ?>
+				</section>
+				<section class="taxocsie-ui-card taxocsie-ui-stack">
+					<h2><?php esc_html_e( 'MCP Adapter', 'taxonomy-csv-import-export' ); ?></h2>
+					<div><?php AdminPage::pill( $adapter ? __( 'Active', 'taxonomy-csv-import-export' ) : __( 'Not active', 'taxonomy-csv-import-export' ), $adapter ? 'ok' : 'medium' ); ?></div>
+					<?php if ( ! $adapter ) : ?>
+						<p class="taxocsie-ui-hint"><?php esc_html_e( 'Install and activate the WordPress MCP Adapter plugin; this add-on does nothing without it.', 'taxonomy-csv-import-export' ); ?></p>
+						<div><a class="button" href="https://github.com/WordPress/mcp-adapter" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'Get the MCP Adapter', 'taxonomy-csv-import-export' ); ?></a></div>
+					<?php endif; ?>
+				</section>
 			</div>
 
 			<?php if ( ! $api ) : ?>
@@ -64,30 +65,83 @@ final class McpAbilitiesView {
 			endif;
 			?>
 
-			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="taxocsie-mcp__form">
+			<form method="post" id="taxocsie-mcp-form" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="taxocsie-ui-card taxocsie-ui-stack">
 				<input type="hidden" name="action" value="<?php echo esc_attr( McpAbilities::SAVE_ACTION ); ?>">
 				<?php wp_nonce_field( McpAbilities::SAVE_ACTION ); ?>
-
-				<?php
-				self::render_table( 'post_types', McpAbilities::selectable_post_types(), $settings['post_types'], $pro );
-				self::render_table( 'taxonomies', McpAbilities::selectable_taxonomies(), $settings['taxonomies'], $pro );
-				?>
-
-				<div class="taxocsie-mcp__footer">
-					<?php if ( ! $pro ) : ?>
-						<p class="taxocsie-mcp__pro-note">
-							<span class="taxocsie-mcp__pro"><?php esc_html_e( 'Pro', 'taxonomy-csv-import-export' ); ?></span>
-							<?php esc_html_e( 'Reading is free. Creating, updating and deleting posts and terms, and assigning terms to posts, need Pro.', 'taxonomy-csv-import-export' ); ?>
-							<a href="<?php echo esc_url( Freemius::get_upgrade_url() ); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'Upgrade to Pro', 'taxonomy-csv-import-export' ); ?></a>
-						</p>
-					<?php endif; ?>
-					<button type="submit" class="button button-primary"><?php esc_html_e( 'Save changes', 'taxonomy-csv-import-export' ); ?></button>
+				<div class="taxocsie-ui-card__head">
+					<div>
+						<h2><?php esc_html_e( 'Shared abilities', 'taxonomy-csv-import-export' ); ?></h2>
+						<p class="taxocsie-ui-hint"><?php esc_html_e( 'Nothing is shared until you tick it.', 'taxonomy-csv-import-export' ); ?></p>
+					</div>
+					<?php
+					/* translators: %s: number of abilities. */
+					AdminPage::pill( sprintf( _n( '%s ability shared', '%s abilities shared', count( $enabled ), 'taxonomy-csv-import-export' ), number_format_i18n( count( $enabled ) ) ), $enabled ? 'ok' : 'low' );
+					?>
 				</div>
+				<div class="taxocsie-ui-scroll">
+					<table class="widefat taxocsie-mcp__table">
+						<thead>
+							<tr>
+								<th scope="col"><?php esc_html_e( 'Name', 'taxonomy-csv-import-export' ); ?></th>
+								<th scope="col"><?php esc_html_e( 'Type', 'taxonomy-csv-import-export' ); ?></th>
+								<th scope="col"><?php esc_html_e( 'Read', 'taxonomy-csv-import-export' ); ?></th>
+								<th scope="col">
+									<?php esc_html_e( 'Write', 'taxonomy-csv-import-export' ); ?>
+									<?php if ( ! $pro ) : ?>
+										<span class="taxocsie-action-pro"><?php esc_html_e( 'PRO', 'taxonomy-csv-import-export' ); ?></span>
+									<?php endif; ?>
+								</th>
+								<th scope="col"><?php esc_html_e( 'Registered by', 'taxonomy-csv-import-export' ); ?></th>
+								<th scope="col"><?php esc_html_e( 'MCP status', 'taxonomy-csv-import-export' ); ?></th>
+							</tr>
+						</thead>
+						<?php
+						self::render_rows( 'post_types', McpAbilities::selectable_post_types(), $settings['post_types'], $pro );
+						self::render_rows( 'taxonomies', McpAbilities::selectable_taxonomies(), $settings['taxonomies'], $pro );
+						?>
+					</table>
+				</div>
+				<ul class="taxocsie-mcp__legend taxocsie-ui-hint">
+					<li><strong><?php esc_html_e( 'Post types:', 'taxonomy-csv-import-export' ); ?></strong> <?php esc_html_e( 'Read: list and get items with their content, terms and shared custom fields. Write: create, update and delete items.', 'taxonomy-csv-import-export' ); ?></li>
+					<li><strong><?php esc_html_e( 'Taxonomies:', 'taxonomy-csv-import-export' ); ?></strong> <?php esc_html_e( 'Read: list and get terms. Write: create, update and delete terms, and add or remove them on posts.', 'taxonomy-csv-import-export' ); ?></li>
+				</ul>
+				<?php if ( ! $pro ) : ?>
+					<p>
+						<?php esc_html_e( 'Reading is free. Creating, updating and deleting posts and terms, and assigning terms to posts, need Pro.', 'taxonomy-csv-import-export' ); ?>
+						<a href="<?php echo esc_url( Freemius::get_upgrade_url() ); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'Upgrade to Pro', 'taxonomy-csv-import-export' ); ?></a>
+					</p>
+				<?php endif; ?>
 			</form>
 
 			<?php self::render_connect( $enabled, $adapter ); ?>
+
+			<div class="taxocsie-ui-bar">
+				<span class="taxocsie-ui-bar__note"><?php esc_html_e( 'Write access lets AI change content.', 'taxonomy-csv-import-export' ); ?></span>
+				<button type="submit" form="taxocsie-mcp-form" class="button button-primary"><?php esc_html_e( 'Save changes', 'taxonomy-csv-import-export' ); ?></button>
+			</div>
 		</div>
 		<?php
+	}
+
+	/**
+	 * Header tabs shared by MCP Abilities and AI Command.
+	 *
+	 * @return array<int, array{label: string, url: string, active: bool}>
+	 */
+	public static function tabs( string $current ): array {
+		$pages = array(
+			McpAbilities::PAGE => __( 'Abilities', 'taxonomy-csv-import-export' ),
+			McpCommand::PAGE   => __( 'AI Command', 'taxonomy-csv-import-export' ),
+		);
+		$tabs  = array();
+		foreach ( $pages as $page => $label ) {
+			$tabs[] = array(
+				'label'  => $label,
+				'url'    => admin_url( 'admin.php?page=' . $page ),
+				'active' => $page === $current,
+			);
+		}
+		return $tabs;
 	}
 
 	/**
@@ -114,123 +168,76 @@ final class McpAbilitiesView {
 		return array_values( array_unique( $names ) );
 	}
 
-	private static function status_tile( bool $ok, string $title, string $text, string $link = '' ): void {
-		?>
-		<div class="taxocsie-mcp__tile <?php echo $ok ? 'is-ok' : 'is-warn'; ?>">
-			<span class="dashicons <?php echo $ok ? 'dashicons-yes-alt' : 'dashicons-warning'; ?>" aria-hidden="true"></span>
-			<div>
-				<strong><?php echo esc_html( $title ); ?></strong>
-				<p>
-					<?php echo esc_html( $text ); ?>
-					<?php if ( '' !== $link ) : ?>
-						<a href="<?php echo esc_url( $link ); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'Get the MCP Adapter', 'taxonomy-csv-import-export' ); ?></a>
-					<?php endif; ?>
-				</p>
-			</div>
-		</div>
-		<?php
-	}
-
 	/**
-	 * One table of post types or taxonomies.
+	 * Table rows for the post types or the taxonomies.
 	 *
 	 * @param string                                             $group   'post_types' or 'taxonomies'.
 	 * @param array<string, \WP_Post_Type|\WP_Taxonomy>          $objects Selectable items.
 	 * @param array<string, array{read: bool, write: bool}>      $saved   Saved choices.
 	 * @param bool                                               $pro     Whether Pro is active.
 	 */
-	private static function render_table( string $group, array $objects, array $saved, bool $pro ): void {
+	private static function render_rows( string $group, array $objects, array $saved, bool $pro ): void {
+		if ( ! $objects ) {
+			return;
+		}
 		$is_types = 'post_types' === $group;
-		$field    = $is_types ? 'post_type' : 'taxonomy';
+		$type     = $is_types ? __( 'Post type', 'taxonomy-csv-import-export' ) : __( 'Taxonomy', 'taxonomy-csv-import-export' );
 		?>
-		<section class="taxocsie-mcp__card" aria-labelledby="taxocsie-mcp-<?php echo esc_attr( $group ); ?>">
-			<div class="taxocsie-mcp__card-head">
-				<h2 id="taxocsie-mcp-<?php echo esc_attr( $group ); ?>"><?php echo $is_types ? esc_html__( 'Post types', 'taxonomy-csv-import-export' ) : esc_html__( 'Taxonomies', 'taxonomy-csv-import-export' ); ?></h2>
-				<p>
-					<?php
-					echo $is_types
-						? esc_html__( 'Read: list and get items with their content, terms and shared custom fields. Write: create, update and delete items.', 'taxonomy-csv-import-export' )
-						: esc_html__( 'Read: list and get terms. Write: create, update and delete terms, and add or remove them on posts.', 'taxonomy-csv-import-export' );
-					?>
-				</p>
-			</div>
-			<?php if ( ! $objects ) : ?>
-				<p class="taxocsie-mcp__empty"><?php esc_html_e( 'Nothing to choose from.', 'taxonomy-csv-import-export' ); ?></p>
-			<?php else : ?>
-				<div class="taxocsie-mcp__table-wrap">
-					<table class="widefat taxocsie-mcp__table">
-						<thead>
-							<tr>
-								<th scope="col"><?php esc_html_e( 'Name', 'taxonomy-csv-import-export' ); ?></th>
-								<th scope="col"><?php esc_html_e( 'Registered by', 'taxonomy-csv-import-export' ); ?></th>
-								<th scope="col"><?php esc_html_e( 'MCP status', 'taxonomy-csv-import-export' ); ?></th>
-								<th scope="col" class="taxocsie-mcp__check-col"><?php esc_html_e( 'Read', 'taxonomy-csv-import-export' ); ?></th>
-								<th scope="col" class="taxocsie-mcp__check-col">
-									<?php esc_html_e( 'Write', 'taxonomy-csv-import-export' ); ?>
-									<?php if ( ! $pro ) : ?>
-										<span class="taxocsie-mcp__pro"><?php esc_html_e( 'Pro', 'taxonomy-csv-import-export' ); ?></span>
-									<?php endif; ?>
-								</th>
-							</tr>
-						</thead>
-						<tbody>
-							<?php foreach ( $objects as $slug => $object ) : ?>
+		<tbody>
+			<?php foreach ( $objects as $slug => $object ) : ?>
+				<?php
+				$read     = ! empty( $saved[ $slug ]['read'] );
+				$write    = ! empty( $saved[ $slug ]['write'] );
+				$existing = McpAbilities::existing_abilities( $slug, $is_types ? 'post_type' : 'taxonomy' );
+				$name     = 'taxocsie_mcp[' . $group . '][' . $slug . ']';
+				$label    = $object->labels->name ?? $object->label;
+				?>
+				<tr>
+					<td>
+						<?php echo esc_html( $label ); ?>
+						<small class="taxocsie-ui-hint"><?php echo esc_html( $slug ); ?></small>
+					</td>
+					<td><?php echo esc_html( $type ); ?></td>
+					<td>
+						<label>
+							<span class="screen-reader-text">
 								<?php
-								$read     = ! empty( $saved[ $slug ]['read'] );
-								$write    = ! empty( $saved[ $slug ]['write'] );
-								$existing = McpAbilities::existing_abilities( $slug, $field );
-								$name     = 'taxocsie_mcp[' . $group . '][' . $slug . ']';
-								$label    = $object->labels->name ?? $object->label;
+								/* translators: %s: post type or taxonomy name. */
+								echo esc_html( sprintf( __( 'Share %s for reading', 'taxonomy-csv-import-export' ), $label ) );
 								?>
-								<tr>
-									<td data-label="<?php esc_attr_e( 'Name', 'taxonomy-csv-import-export' ); ?>">
-										<strong><?php echo esc_html( $label ); ?></strong>
-										<code><?php echo esc_html( $slug ); ?></code>
-									</td>
-									<td data-label="<?php esc_attr_e( 'Registered by', 'taxonomy-csv-import-export' ); ?>"><?php echo esc_html( self::source_label( $object, $is_types ) ); ?></td>
-									<td data-label="<?php esc_attr_e( 'MCP status', 'taxonomy-csv-import-export' ); ?>">
-										<?php if ( $read || ( $write && $pro ) ) : ?>
-											<span class="taxocsie-mcp__badge is-on"><?php esc_html_e( 'Shared here', 'taxonomy-csv-import-export' ); ?></span>
-										<?php elseif ( $existing ) : ?>
-											<span class="taxocsie-mcp__badge is-other" title="<?php echo esc_attr( implode( ', ', $existing ) ); ?>">
-												<?php
-												/* translators: %s: number of abilities. */
-												echo esc_html( sprintf( _n( 'Has %s ability from another plugin', 'Has %s abilities from another plugin', count( $existing ), 'taxonomy-csv-import-export' ), number_format_i18n( count( $existing ) ) ) );
-												?>
-											</span>
-										<?php else : ?>
-											<span class="taxocsie-mcp__badge is-off"><?php esc_html_e( 'Not MCP ready', 'taxonomy-csv-import-export' ); ?></span>
-										<?php endif; ?>
-									</td>
-									<td class="taxocsie-mcp__check-col" data-label="<?php esc_attr_e( 'Read', 'taxonomy-csv-import-export' ); ?>">
-										<label>
-											<span class="screen-reader-text">
-												<?php
-												/* translators: %s: post type or taxonomy name. */
-												echo esc_html( sprintf( __( 'Share %s for reading', 'taxonomy-csv-import-export' ), $label ) );
-												?>
-											</span>
-											<input type="checkbox" name="<?php echo esc_attr( $name ); ?>[read]" value="1" <?php checked( $read ); ?>>
-										</label>
-									</td>
-									<td class="taxocsie-mcp__check-col" data-label="<?php esc_attr_e( 'Write', 'taxonomy-csv-import-export' ); ?>">
-										<label>
-											<span class="screen-reader-text">
-												<?php
-												/* translators: %s: post type or taxonomy name. */
-												echo esc_html( sprintf( __( 'Share %s for writing', 'taxonomy-csv-import-export' ), $label ) );
-												?>
-											</span>
-											<input type="checkbox" name="<?php echo esc_attr( $name ); ?>[write]" value="1" <?php checked( $write ); ?> <?php disabled( ! $pro ); ?>>
-										</label>
-									</td>
-								</tr>
-							<?php endforeach; ?>
-						</tbody>
-					</table>
-				</div>
-			<?php endif; ?>
-		</section>
+							</span>
+							<input type="checkbox" name="<?php echo esc_attr( $name ); ?>[read]" value="1" <?php checked( $read ); ?>>
+						</label>
+					</td>
+					<td>
+						<label>
+							<span class="screen-reader-text">
+								<?php
+								/* translators: %s: post type or taxonomy name. */
+								echo esc_html( sprintf( __( 'Share %s for writing', 'taxonomy-csv-import-export' ), $label ) );
+								?>
+							</span>
+							<input type="checkbox" name="<?php echo esc_attr( $name ); ?>[write]" value="1" <?php checked( $write ); ?> <?php disabled( ! $pro ); ?>>
+						</label>
+					</td>
+					<td><?php echo esc_html( self::source_label( $object, $is_types ) ); ?></td>
+					<td>
+						<?php if ( $read || ( $write && $pro ) ) : ?>
+							<?php AdminPage::pill( __( 'Shared here', 'taxonomy-csv-import-export' ), 'ok' ); ?>
+						<?php elseif ( $existing ) : ?>
+							<span title="<?php echo esc_attr( implode( ', ', $existing ) ); ?>">
+								<?php
+								/* translators: %s: number of abilities. */
+								AdminPage::pill( sprintf( _n( 'Has %s ability from another plugin', 'Has %s abilities from another plugin', count( $existing ), 'taxonomy-csv-import-export' ), number_format_i18n( count( $existing ) ) ) );
+								?>
+							</span>
+						<?php else : ?>
+							<?php AdminPage::pill( __( 'Not shared', 'taxonomy-csv-import-export' ) ); ?>
+						<?php endif; ?>
+					</td>
+				</tr>
+			<?php endforeach; ?>
+		</tbody>
 		<?php
 	}
 
@@ -257,10 +264,10 @@ final class McpAbilitiesView {
 	 */
 	private static function render_connect( array $enabled, bool $adapter ): void {
 		?>
-		<section class="taxocsie-mcp__card" aria-labelledby="taxocsie-mcp-connect">
-			<div class="taxocsie-mcp__card-head">
+		<section class="taxocsie-ui-card taxocsie-ui-stack" aria-labelledby="taxocsie-mcp-connect">
+			<div>
 				<h2 id="taxocsie-mcp-connect"><?php esc_html_e( 'Connect an MCP client', 'taxonomy-csv-import-export' ); ?></h2>
-				<p><?php esc_html_e( 'With the MCP Adapter active, connect your client to the adapter\'s default server. Use an application password of a user with the right permissions for HTTP connections. The client finds these abilities through the adapter\'s discover and execute tools.', 'taxonomy-csv-import-export' ); ?></p>
+				<p class="taxocsie-ui-hint"><?php esc_html_e( 'With the MCP Adapter active, connect your client to the adapter\'s default server. Use an application password of a user with the right permissions for HTTP connections. The client finds these abilities through the adapter\'s discover and execute tools.', 'taxonomy-csv-import-export' ); ?></p>
 			</div>
 			<dl class="taxocsie-mcp__connect">
 				<dt><?php esc_html_e( 'HTTP endpoint', 'taxonomy-csv-import-export' ); ?></dt>
@@ -271,7 +278,7 @@ final class McpAbilitiesView {
 				<dd><code><?php echo esc_html( rest_url( 'wp-abilities/v1/abilities' ) ); ?></code></dd>
 			</dl>
 			<?php if ( ! $adapter ) : ?>
-				<p class="taxocsie-mcp__muted"><?php esc_html_e( 'The MCP Adapter is not active, so the first two will not answer yet.', 'taxonomy-csv-import-export' ); ?></p>
+				<p class="taxocsie-ui-hint"><?php esc_html_e( 'The MCP Adapter is not active, so the first two will not answer yet.', 'taxonomy-csv-import-export' ); ?></p>
 			<?php endif; ?>
 			<?php if ( $enabled ) : ?>
 				<details class="taxocsie-mcp__names">

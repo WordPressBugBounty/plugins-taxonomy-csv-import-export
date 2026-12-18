@@ -132,37 +132,52 @@ final class TermRedirects {
 		$rules = get_option( self::OPTION, array() );
 		$rules = is_array( $rules ) ? $rules : array();
 		?>
-		<div class="wrap taxocsie-redirect-page"><h1><?php esc_html_e( 'Term Redirects', 'taxonomy-csv-import-export' ); ?></h1><p><?php esc_html_e( 'Old taxonomy URLs saved after a term URL changes or two terms are merged. A redirect runs only when the old URL is a 404.', 'taxonomy-csv-import-export' ); ?></p>
+		<div class="wrap taxocsie-ui">
 			<?php
+			AdminPage::header(
+				array(
+					'title'       => __( 'Term Redirects', 'taxonomy-csv-import-export' ),
+					'description' => __( 'Old term links keep working after a rename or merge.', 'taxonomy-csv-import-export' ),
+				)
+			);
 			// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Display-only result.
 			if ( isset( $_GET['removed'] ) ) :
 				?>
-				<div class="notice notice-success inline"><p><?php esc_html_e( 'Redirect removed.', 'taxonomy-csv-import-export' ); ?></p></div><?php endif; ?>
-			<?php
-			if ( ! $rules ) :
-				?>
-				<p><?php esc_html_e( 'No redirects have been created yet.', 'taxonomy-csv-import-export' ); ?></p>
-				<?php
-else :
-	?>
-				<table class="widefat striped"><thead><tr><th><?php esc_html_e( 'Old path', 'taxonomy-csv-import-export' ); ?></th><th><?php esc_html_e( 'Current destination', 'taxonomy-csv-import-export' ); ?></th><th><?php esc_html_e( 'Action', 'taxonomy-csv-import-export' ); ?></th></tr></thead><tbody>
-					<?php
-					foreach ( $rules as $path => $rule ) :
-						?>
+				<div class="notice notice-success inline"><p><?php esc_html_e( 'Redirect removed.', 'taxonomy-csv-import-export' ); ?></p></div>
+			<?php endif; ?>
+			<section class="taxocsie-ui-card">
+			<?php if ( ! $rules ) : ?>
+				<p class="taxocsie-ui-empty"><?php esc_html_e( 'No redirects have been created yet.', 'taxonomy-csv-import-export' ); ?></p>
+			<?php else : ?>
+				<div class="taxocsie-ui-scroll">
+				<table class="widefat">
+					<thead><tr><th scope="col"><?php esc_html_e( 'Old path', 'taxonomy-csv-import-export' ); ?></th><th scope="col"><?php esc_html_e( 'Current destination', 'taxonomy-csv-import-export' ); ?></th><th scope="col"><?php esc_html_e( 'Status', 'taxonomy-csv-import-export' ); ?></th><th scope="col"><?php esc_html_e( 'Action', 'taxonomy-csv-import-export' ); ?></th></tr></thead>
+					<tbody>
+					<?php foreach ( $rules as $path => $rule ) : ?>
 						<?php
-						$term = is_array( $rule ) ? get_term( absint( $rule['target_id'] ?? 0 ), sanitize_key( $rule['taxonomy'] ?? '' ) ) : null;
-						$url  = $term instanceof \WP_Term ? get_term_link( $term ) : '';
+						$term  = is_array( $rule ) ? get_term( absint( $rule['target_id'] ?? 0 ), sanitize_key( $rule['taxonomy'] ?? '' ) ) : null;
+						$url   = $term instanceof \WP_Term ? get_term_link( $term ) : '';
+						$found = is_string( $url ) && '' !== $url;
 						?>
-<tr><td><code><?php echo esc_html( $path ); ?></code></td><td>
-						<?php
-						if ( is_string( $url ) && $url ) :
-							?>
-	<a href="<?php echo esc_url( $url ); ?>" target="_blank" rel="noopener noreferrer"><?php echo esc_html( $url ); ?></a>
-							<?php
-else :
-	?>
-	<?php esc_html_e( 'Destination missing', 'taxonomy-csv-import-export' ); ?><?php endif; ?></td><td><form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>"><input type="hidden" name="action" value="taxocsie_remove_redirect"><input type="hidden" name="path" value="<?php echo esc_attr( $path ); ?>"><?php wp_nonce_field( 'taxocsie_remove_redirect_' . $path ); ?><button class="button" type="submit"><?php esc_html_e( 'Remove', 'taxonomy-csv-import-export' ); ?></button></form></td></tr><?php endforeach; ?>
-			</tbody></table><?php endif; ?>
+						<tr>
+							<td><code><?php echo esc_html( $path ); ?></code></td>
+							<td>
+							<?php if ( $found ) : ?>
+								<a href="<?php echo esc_url( $url ); ?>" target="_blank" rel="noopener noreferrer"><?php echo esc_html( $url ); ?></a>
+							<?php else : ?>
+								&mdash;
+							<?php endif; ?>
+							</td>
+							<td><?php AdminPage::pill( $found ? __( 'Working', 'taxonomy-csv-import-export' ) : __( 'Destination missing', 'taxonomy-csv-import-export' ), $found ? 'ok' : 'medium' ); ?></td>
+							<td><form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>"><input type="hidden" name="action" value="taxocsie_remove_redirect"><input type="hidden" name="path" value="<?php echo esc_attr( $path ); ?>"><?php wp_nonce_field( 'taxocsie_remove_redirect_' . $path ); ?><button class="button" type="submit"><?php esc_html_e( 'Remove', 'taxonomy-csv-import-export' ); ?></button></form></td>
+						</tr>
+					<?php endforeach; ?>
+					</tbody>
+				</table>
+				</div>
+			<?php endif; ?>
+				<p class="taxocsie-ui-hint"><?php esc_html_e( 'Saved when a term URL changes or two terms are merged. A redirect runs only while the old URL is a 404.', 'taxonomy-csv-import-export' ); ?></p>
+			</section>
 		</div>
 		<?php
 	}

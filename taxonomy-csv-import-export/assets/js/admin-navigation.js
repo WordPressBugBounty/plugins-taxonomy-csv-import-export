@@ -52,7 +52,7 @@
     let activeEntry = null;
     let wantedUrl = initialUrl.href;
     let initialStale = false;
-    let resizeObserver = null;
+    let stopWatchingFrame = null;
     let prefetchTimer = null;
 
     const isPluginPage = (url) => url.origin === initialUrl.origin
@@ -60,6 +60,29 @@
         && pluginPages.has(url.searchParams.get('page'));
 
     const isAccountPage = (url) => url.searchParams.get('page') === accountPage;
+
+    const withoutEmbedFlag = (value, base) => {
+        const url = new URL(value, base);
+        if (!url.searchParams.has('taxocsie_embed')) {
+            return value;
+        }
+        url.searchParams.delete('taxocsie_embed');
+        return url.href;
+    };
+
+    // A form posted from the frame loads in the top window. Its action and the
+    // referer WordPress redirects back to must not keep the frame-only flag, or
+    // the page comes back without the admin menu and plugin header.
+    const prepareTopForm = (form, base) => {
+        if (form.target !== '_top' || (form.getAttribute('method') || 'get').toLowerCase() !== 'post') {
+            return;
+        }
+        // getAttribute: an <input name="action"> shadows form.action.
+        form.setAttribute('action', withoutEmbedFlag(form.getAttribute('action') || base.href, base));
+        form.querySelectorAll('input[name="_wp_http_referer"]').forEach((input) => {
+            input.value = withoutEmbedFlag(input.value, base);
+        });
+    };
 
     const embeddedUrl = (url) => {
         const embedded = new URL(url.href);
@@ -97,6 +120,15 @@
 
     const minimumFrameHeight = () => Math.max(480, window.innerHeight - navigation.getBoundingClientRect().bottom - 20);
 
+    // The frame never scrolls itself, so "position: sticky; bottom: 0" inside it
+    // would stay at the end of the page. Tell the framed page how much of its
+    // end is below the window; its sticky bars use that as their bottom offset.
+    const placeStickyBars = () => {
+        const root = activeEntry?.frame.contentDocument?.documentElement;
+        const hidden = activeEntry ? Math.max(0, activeEntry.frame.getBoundingClientRect().bottom - window.innerHeight) : 0;
+        root?.style.setProperty('--taxocsie-frame-hidden', `${Math.round(hidden)}px`);
+    };
+
     const resizeActiveFrame = () => {
         if (!activeEntry) {
             return;
@@ -107,13 +139,58 @@
             if (!page) {
                 return;
             }
+            // scrollHeight is never smaller than the frame itself, so measure with
+            // the frame at its minimum height. The parent keeps its height for
+            // that moment, otherwise the browser would clamp its scroll position.
+            const oldHeight = frame.offsetHeight;
+            content.style.minHeight = `${content.offsetHeight}px`;
+            frame.style.height = `${minimumFrameHeight()}px`;
             const height = Math.max(minimumFrameHeight(), page.body?.scrollHeight || 0, page.documentElement?.scrollHeight || 0);
-            if (Math.abs(frame.offsetHeight - height) > 4) {
-                frame.style.height = `${height}px`;
-            }
+            frame.style.height = `${Math.abs(oldHeight - height) > 4 ? height : oldHeight}px`;
+            content.style.minHeight = '';
+            placeStickyBars();
         } catch (error) {
             // A cross-origin redirect is handled by the frame load listener.
         }
+    };
+
+    // The framed body is as tall as the frame, so observing it says nothing about
+    // the content. Watch the page's own blocks, and the DOM for new or toggled ones.
+    const watchFrame = (frame) => {
+        stopWatchingFrame?.();
+        stopWatchingFrame = null;
+        const page = frame.contentDocument;
+        if (!page?.body) {
+            return;
+        }
+        let queued = 0;
+        const schedule = () => {
+            if (!queued) {
+                queued = requestAnimationFrame(() => {
+                    queued = 0;
+                    resizeActiveFrame();
+                });
+            }
+        };
+        const sizes = window.ResizeObserver ? new ResizeObserver(schedule) : null;
+        const observeBlocks = () => {
+            sizes?.disconnect();
+            Array.from(page.getElementById('wpbody-content')?.children || [])
+                .forEach((block) => sizes?.observe(block));
+        };
+        const changes = new MutationObserver(() => {
+            observeBlocks();
+            schedule();
+        });
+        changes.observe(page.body, { childList: true, subtree: true, attributes: true, characterData: true });
+        observeBlocks();
+        page.addEventListener('load', schedule, true);
+        stopWatchingFrame = () => {
+            sizes?.disconnect();
+            changes.disconnect();
+            page.removeEventListener('load', schedule, true);
+            cancelAnimationFrame(queued);
+        };
     };
 
     const removeEntry = (entry) => {
@@ -163,7 +240,6 @@
                 activeEntry.frame.classList.add('is-cached');
             }
         }
-        resizeObserver?.disconnect();
         activeEntry = entry;
         entry.lastUsed = Date.now();
         entry.frame.classList.remove('is-pending', 'is-cached');
@@ -172,16 +248,14 @@
         document.body.classList.add('taxocsie-content-routing');
         document.title = entry.frame.contentDocument?.title || initialTitle;
         resizeActiveFrame();
-        if (window.ResizeObserver && entry.frame.contentDocument?.body) {
-            resizeObserver = new ResizeObserver(resizeActiveFrame);
-            resizeObserver.observe(entry.frame.contentDocument.body);
-        }
+        watchFrame(entry.frame);
         window.scrollTo(0, 0);
         trimCache();
     };
 
     const showInitialPage = () => {
-        resizeObserver?.disconnect();
+        stopWatchingFrame?.();
+        stopWatchingFrame = null;
         if (activeEntry) {
             if (activeEntry.discardAfterSwitch) {
                 activeEntry.frame.remove();
@@ -302,6 +376,7 @@
             // WordPress admin screen inside the routed iframe.
             loadedPage.querySelectorAll('form:not([target])').forEach((form) => {
                 form.target = '_top';
+                prepareTopForm(form, loadedUrl);
             });
             loadedPage.addEventListener('pointerdown', () => closeOtherGroups(), true);
             loadedPage.addEventListener('focusin', () => closeOtherGroups(), true);
@@ -314,6 +389,7 @@
                 if (!form.hasAttribute('target')) {
                     form.target = '_top';
                 }
+                prepareTopForm(form, loadedUrl);
                 if (form.method.toLowerCase() !== 'get' || form.target !== '_top' || event.defaultPrevented) {
                     return;
                 }
@@ -330,6 +406,10 @@
                     invalidateOtherPages(entry);
                 }
                 if (!link || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || link.hasAttribute('download') || (link.target && link.target !== '_self')) {
+                    return;
+                }
+                // A link to a place on the same page only scrolls.
+                if (link.getAttribute('href').startsWith('#')) {
                     return;
                 }
                 const linkUrl = new URL(link.href, loadedUrl.href);
@@ -442,6 +522,12 @@
     navigation.addEventListener('pointerout', cancelPrefetch);
     document.getElementById('toplevel_page_taxonomy-csv-import-export')?.addEventListener('pointerout', cancelPrefetch);
 
-    window.addEventListener('popstate', () => route(new URL(window.location.href), false));
+    window.addEventListener('popstate', () => {
+        // Following a #link on the page that is already open also fires popstate.
+        if (window.location.href.split('#')[0] !== wantedUrl.split('#')[0]) {
+            route(new URL(window.location.href), false);
+        }
+    });
     window.addEventListener('resize', resizeActiveFrame);
+    window.addEventListener('scroll', placeStickyBars, { passive: true });
 })();

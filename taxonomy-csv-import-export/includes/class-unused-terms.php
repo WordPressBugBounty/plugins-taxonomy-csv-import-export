@@ -95,64 +95,82 @@ final class UnusedTerms {
 			}
 		}
 		?>
-		<div class="wrap taxocsie-unused-page">
-			<h1><?php esc_html_e( 'Unused Terms', 'taxonomy-csv-import-export' ); ?></h1>
-			<p><?php esc_html_e( 'Review terms with no assigned content or child terms. Selected terms can be restored with a new ID after cleanup.', 'taxonomy-csv-import-export' ); ?></p>
+		<div class="wrap taxocsie-ui">
 			<?php
+			AdminPage::header(
+				array(
+					'title'       => __( 'Unused Terms', 'taxonomy-csv-import-export' ),
+					'description' => __( 'Review terms with no posts and no child terms before deleting them.', 'taxonomy-csv-import-export' ),
+				)
+			);
 			if ( $status ) :
 				?>
-				<div class="notice <?php echo esc_attr( in_array( $status, array( 'deleted', 'restored' ), true ) ? 'notice-success' : 'notice-warning' ); ?> inline"><p><?php echo esc_html( ucwords( str_replace( '_', ' ', $status ) ) ); ?></p></div><?php endif; ?>
-			<form method="get"><input type="hidden" name="page" value="<?php echo esc_attr( self::PAGE ); ?>"><label for="taxocsie-unused-taxonomy"><?php esc_html_e( 'Taxonomy', 'taxonomy-csv-import-export' ); ?></label> <select id="taxocsie-unused-taxonomy" name="taxonomy"><option value=""><?php esc_html_e( 'Select taxonomy', 'taxonomy-csv-import-export' ); ?></option>
-			<?php
-			foreach ( $taxonomies as $item ) :
-				?>
-				<?php
-				if ( current_user_can( $item->cap->manage_terms ) && current_user_can( $item->cap->delete_terms ) ) :
-					?>
-				<option value="<?php echo esc_attr( $item->name ); ?>" <?php selected( $selected, $item->name ); ?>><?php echo esc_html( $item->label ); ?></option><?php endif; ?><?php endforeach; ?></select> <button class="button button-primary" type="submit"><?php esc_html_e( 'Preview unused terms', 'taxonomy-csv-import-export' ); ?></button></form>
+				<div class="notice <?php echo esc_attr( in_array( $status, array( 'deleted', 'restored' ), true ) ? 'notice-success' : 'notice-warning' ); ?> inline"><p><?php echo esc_html( ucwords( str_replace( '_', ' ', $status ) ) ); ?></p></div>
+			<?php endif; ?>
+			<form method="get" class="taxocsie-ui-card taxocsie-ui-filters">
+				<input type="hidden" name="page" value="<?php echo esc_attr( self::PAGE ); ?>">
+				<div class="taxocsie-ui-field">
+					<label for="taxocsie-unused-taxonomy"><?php esc_html_e( 'Taxonomy', 'taxonomy-csv-import-export' ); ?></label>
+					<select id="taxocsie-unused-taxonomy" name="taxonomy">
+						<option value=""><?php esc_html_e( 'Select taxonomy', 'taxonomy-csv-import-export' ); ?></option>
+						<?php foreach ( $taxonomies as $item ) : ?>
+							<?php if ( current_user_can( $item->cap->manage_terms ) && current_user_can( $item->cap->delete_terms ) ) : ?>
+								<option value="<?php echo esc_attr( $item->name ); ?>" <?php selected( $selected, $item->name ); ?>><?php echo esc_html( $item->label ); ?></option>
+							<?php endif; ?>
+						<?php endforeach; ?>
+					</select>
+				</div>
+				<button class="button button-primary" type="submit"><?php esc_html_e( 'Preview unused terms', 'taxonomy-csv-import-export' ); ?></button>
+			</form>
 			<?php if ( $tax ) : ?>
-				<p><?php echo esc_html( sprintf( /* translators: 1: candidates, 2: scanned terms, 3: scan page. */ __( '%1$d candidates found among %2$d terms on scan page %3$d.', 'taxonomy-csv-import-export' ), count( $terms ), $scanned, $scan_page ) ); ?></p>
-				<p>
-				<?php
-				if ( $scan_page > 1 ) :
-					?>
-					<a class="button" href="
-					<?php
-					echo esc_url(
-						self::page_url(
-							array(
-								'taxonomy'  => $selected,
-								'scan_page' => $scan_page - 1,
-							)
-						)
-					);
-					?>
-					"><?php esc_html_e( 'Previous 500', 'taxonomy-csv-import-export' ); ?></a> <?php endif; ?>
-				<?php
-				if ( self::SCAN_LIMIT === $scanned ) :
-					?>
-					<a class="button" href="
-					<?php
-					echo esc_url(
-						self::page_url(
-							array(
-								'taxonomy'  => $selected,
-								'scan_page' => $scan_page + 1,
-							)
-						)
-					);
-					?>
-									"><?php esc_html_e( 'Next 500', 'taxonomy-csv-import-export' ); ?></a><?php endif; ?></p>
-				<?php
-				if ( $terms ) :
-					?>
-					<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>"><input type="hidden" name="action" value="taxocsie_clean_unused"><input type="hidden" name="taxonomy" value="<?php echo esc_attr( $selected ); ?>"><?php wp_nonce_field( 'taxocsie_clean_unused' ); ?><table class="widefat striped"><thead><tr><th><span class="screen-reader-text"><?php esc_html_e( 'Select', 'taxonomy-csv-import-export' ); ?></span></th><th><?php esc_html_e( 'Name', 'taxonomy-csv-import-export' ); ?></th><th><?php esc_html_e( 'Slug', 'taxonomy-csv-import-export' ); ?></th><th><?php esc_html_e( 'Description', 'taxonomy-csv-import-export' ); ?></th></tr></thead><tbody>
-					<?php
-					foreach ( $terms as $term ) :
-						?>
-					<tr><td><input type="checkbox" name="term_ids[]" value="<?php echo esc_attr( $term->term_id ); ?>" aria-label="<?php echo esc_attr( sprintf( /* translators: %s: term name. */ __( 'Select %s', 'taxonomy-csv-import-export' ), $term->name ) ); ?>"></td><td><?php echo esc_html( $term->name ); ?></td><td><code><?php echo esc_html( $term->slug ); ?></code></td><td><?php echo esc_html( wp_trim_words( $term->description, 15 ) ); ?></td></tr><?php endforeach; ?></tbody></table><p><label><?php esc_html_e( 'Type DELETE to confirm:', 'taxonomy-csv-import-export' ); ?> <input type="text" name="confirmation" required pattern="DELETE" autocomplete="off"></label> <button type="submit" class="button button-primary"><?php esc_html_e( 'Delete selected (up to 50)', 'taxonomy-csv-import-export' ); ?></button></p></form><?php endif; ?>
+				<section class="taxocsie-ui-card">
+					<div class="taxocsie-ui-card__head">
+						<div>
+							<h2><?php echo esc_html( sprintf( /* translators: %s: number of unused terms. */ _n( '%s candidate', '%s candidates', count( $terms ), 'taxonomy-csv-import-export' ), number_format_i18n( count( $terms ) ) ) ); ?></h2>
+							<p class="taxocsie-ui-hint"><?php echo esc_html( sprintf( /* translators: 1: scanned terms, 2: scan page. */ __( '%1$d terms checked on scan page %2$d.', 'taxonomy-csv-import-export' ), $scanned, $scan_page ) ); ?></p>
+						</div>
+						<?php if ( $scan_page > 1 || self::SCAN_LIMIT === $scanned ) : ?>
+							<div class="taxocsie-ui-actions">
+								<?php foreach ( array( -1 => __( 'Previous 500', 'taxonomy-csv-import-export' ), 1 => __( 'Next 500', 'taxonomy-csv-import-export' ) ) as $step => $label ) : ?>
+									<?php
+									if ( -1 === $step ? $scan_page < 2 : self::SCAN_LIMIT !== $scanned ) {
+										continue;
+									}
+									$args = array(
+										'taxonomy'  => $selected,
+										'scan_page' => $scan_page + $step,
+									);
+									?>
+									<a class="button" href="<?php echo esc_url( self::page_url( $args ) ); ?>"><?php echo esc_html( $label ); ?></a>
+								<?php endforeach; ?>
+							</div>
+						<?php endif; ?>
+					</div>
+					<?php if ( $terms ) : ?>
+						<form id="taxocsie-unused-form" method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+							<input type="hidden" name="action" value="taxocsie_clean_unused"><input type="hidden" name="taxonomy" value="<?php echo esc_attr( $selected ); ?>"><?php wp_nonce_field( 'taxocsie_clean_unused' ); ?>
+							<div class="taxocsie-ui-scroll">
+							<table class="widefat">
+								<thead><tr><th scope="col" class="taxocsie-ui-check"><span class="screen-reader-text"><?php esc_html_e( 'Select', 'taxonomy-csv-import-export' ); ?></span></th><th scope="col"><?php esc_html_e( 'Name', 'taxonomy-csv-import-export' ); ?></th><th scope="col"><?php esc_html_e( 'Slug', 'taxonomy-csv-import-export' ); ?></th><th scope="col"><?php esc_html_e( 'Description', 'taxonomy-csv-import-export' ); ?></th></tr></thead>
+								<tbody>
+								<?php foreach ( $terms as $term ) : ?>
+									<tr><td class="taxocsie-ui-check"><input type="checkbox" name="term_ids[]" value="<?php echo esc_attr( $term->term_id ); ?>" aria-label="<?php echo esc_attr( sprintf( /* translators: %s: term name. */ __( 'Select %s', 'taxonomy-csv-import-export' ), $term->name ) ); ?>"></td><td><?php echo esc_html( $term->name ); ?></td><td><code><?php echo esc_html( $term->slug ); ?></code></td><td><?php echo esc_html( '' !== $term->description ? wp_trim_words( $term->description, 15 ) : '—' ); ?></td></tr>
+								<?php endforeach; ?>
+								</tbody>
+							</table>
+							</div>
+						</form>
+					<?php endif; ?>
+				</section>
 			<?php endif; ?>
 			<?php self::render_history(); ?>
+			<?php if ( $tax && $terms ) : ?>
+				<div class="taxocsie-ui-bar">
+					<span class="taxocsie-ui-bar__note"><?php echo esc_html( sprintf( /* translators: %d: most terms that can be deleted at once. */ __( 'Up to %d terms at a time. Deleted terms can be restored with a new ID.', 'taxonomy-csv-import-export' ), self::DELETE_LIMIT ) ); ?></span>
+					<div class="taxocsie-ui-field taxocsie-ui-confirm"><label for="taxocsie-unused-confirmation"><?php esc_html_e( 'Type DELETE to confirm', 'taxonomy-csv-import-export' ); ?></label><input id="taxocsie-unused-confirmation" form="taxocsie-unused-form" type="text" name="confirmation" required pattern="DELETE" autocomplete="off"></div>
+					<button form="taxocsie-unused-form" type="submit" class="button button-primary"><?php esc_html_e( 'Delete selected', 'taxonomy-csv-import-export' ); ?></button>
+				</div>
+			<?php endif; ?>
 		</div>
 		<?php
 	}
@@ -274,7 +292,7 @@ final class UnusedTerms {
 			$item['restored_id'] = (int) $new['term_id'];
 			foreach ( $item['meta'] as $key => $values ) {
 				foreach ( $values as $value ) {
-					add_term_meta( $item['restored_id'], $key, maybe_unserialize( $value ) );
+					add_term_meta( $item['restored_id'], $key, wp_slash( maybe_unserialize( $value ) ) );
 				}
 			}
 			++$restored;
@@ -313,26 +331,37 @@ final class UnusedTerms {
 		if ( ! $rows ) {
 			return;
 		}
-		echo '<h2>' . esc_html__( 'Cleanup history', 'taxonomy-csv-import-export' ) . '</h2><table class="widefat striped"><thead><tr><th>' . esc_html__( 'Time', 'taxonomy-csv-import-export' ) . '</th><th>' . esc_html__( 'Taxonomy', 'taxonomy-csv-import-export' ) . '</th><th>' . esc_html__( 'Terms', 'taxonomy-csv-import-export' ) . '</th><th>' . esc_html__( 'Status', 'taxonomy-csv-import-export' ) . '</th><th>' . esc_html__( 'Action', 'taxonomy-csv-import-export' ) . '</th></tr></thead><tbody>';
-		foreach ( $rows as $token => $entry ) {
-			echo '<tr><td>' . esc_html( wp_date( 'Y-m-d H:i', (int) $entry['time'] ) ) . '</td><td>' . esc_html( $entry['taxonomy'] ) . '</td><td>' . esc_html(
-				implode(
-					', ',
-					array_map(
-						static function ( $item ) {
-							return $item['name'];
-						},
-						$entry['terms']
-					)
-				)
-			) . '</td><td>' . esc_html( $entry['status'] ) . '</td><td>';
-			if ( in_array( $entry['status'], array( 'pending', 'deleted', 'partial', 'restore_partial' ), true ) ) {
-				echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '"><input type="hidden" name="action" value="taxocsie_restore_unused"><input type="hidden" name="token" value="' . esc_attr( $token ) . '">';
-				wp_nonce_field( 'taxocsie_restore_unused' );
-				echo '<button class="button" type="submit">' . esc_html__( 'Restore terms', 'taxonomy-csv-import-export' ) . '</button></form>';
-			}
-			echo '</td></tr>';
-		}
-		echo '</tbody></table>';
+		$labels = array(
+			'pending'         => __( 'Pending', 'taxonomy-csv-import-export' ),
+			'deleted'         => __( 'Deleted', 'taxonomy-csv-import-export' ),
+			'partial'         => __( 'Partly deleted', 'taxonomy-csv-import-export' ),
+			'restore_partial' => __( 'Partly restored', 'taxonomy-csv-import-export' ),
+			'restored'        => __( 'Restored', 'taxonomy-csv-import-export' ),
+		);
+		?>
+		<section class="taxocsie-ui-card">
+			<h2><?php esc_html_e( 'Cleanup history', 'taxonomy-csv-import-export' ); ?></h2>
+			<div class="taxocsie-ui-scroll">
+			<table class="widefat">
+				<thead><tr><th scope="col"><?php esc_html_e( 'Time', 'taxonomy-csv-import-export' ); ?></th><th scope="col"><?php esc_html_e( 'Taxonomy', 'taxonomy-csv-import-export' ); ?></th><th scope="col"><?php esc_html_e( 'Terms', 'taxonomy-csv-import-export' ); ?></th><th scope="col"><?php esc_html_e( 'Status', 'taxonomy-csv-import-export' ); ?></th><th scope="col"><?php esc_html_e( 'Action', 'taxonomy-csv-import-export' ); ?></th></tr></thead>
+				<tbody>
+				<?php foreach ( $rows as $token => $entry ) : ?>
+					<tr>
+						<td><?php echo esc_html( wp_date( 'Y-m-d H:i', (int) $entry['time'] ) ); ?></td>
+						<td><?php echo esc_html( $entry['taxonomy'] ); ?></td>
+						<td><?php echo esc_html( implode( ', ', array_column( $entry['terms'], 'name' ) ) ); ?></td>
+						<td><?php AdminPage::pill( $labels[ $entry['status'] ] ?? (string) $entry['status'], 'restored' === $entry['status'] ? 'ok' : 'low' ); ?></td>
+						<td>
+						<?php if ( in_array( $entry['status'], array( 'pending', 'deleted', 'partial', 'restore_partial' ), true ) ) : ?>
+							<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>"><input type="hidden" name="action" value="taxocsie_restore_unused"><input type="hidden" name="token" value="<?php echo esc_attr( $token ); ?>"><?php wp_nonce_field( 'taxocsie_restore_unused' ); ?><button class="button" type="submit"><?php esc_html_e( 'Restore terms', 'taxonomy-csv-import-export' ); ?></button></form>
+						<?php endif; ?>
+						</td>
+					</tr>
+				<?php endforeach; ?>
+				</tbody>
+			</table>
+			</div>
+		</section>
+		<?php
 	}
 }

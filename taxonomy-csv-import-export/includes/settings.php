@@ -77,11 +77,21 @@ final class Settings {
 		return is_string( $value ) ? self::clean_meta_keys( $value ) : array();
 	}
 
+	/** Column names and aliases the importers and exporters already use. */
+	private const RESERVED_META_KEYS = array(
+		'name', 'term_name', 'title', 'slug', 'term_slug', 'description', 'desc',
+		'parent', 'parent_slug', 'image', 'image_url', 'image_source',
+		'custom_link', 'custom_url', 'term_link', 'icon', 'term_icon', 'dashicon',
+		'auto_link_keywords', 'keywords', 'synonyms', 'path', 'term_path', 'category_path',
+		'term_id', 'count', 'ignore',
+	);
+
 	/**
 	 * Validate a newline-separated list of term meta keys.
 	 *
 	 * Keys starting with an underscore or "taxocsie_" are rejected, so private and
-	 * plugin-owned meta can never be targeted.
+	 * plugin-owned meta can never be targeted. So are keys named like a built-in CSV
+	 * column, which would give an export two columns that map to the same field.
 	 *
 	 * @param string $raw Raw textarea value.
 	 * @return string[] Unique valid keys, at most 20.
@@ -91,6 +101,9 @@ final class Settings {
 		foreach ( preg_split( '/\R/', $raw ) as $line ) {
 			$key = trim( $line );
 			if ( ! preg_match( '/^[a-zA-Z0-9][a-zA-Z0-9_\-]{0,63}$/', $key ) || str_starts_with( $key, 'taxocsie_' ) ) {
+				continue;
+			}
+			if ( in_array( str_replace( '-', '_', strtolower( $key ) ), self::RESERVED_META_KEYS, true ) ) {
 				continue;
 			}
 			$keys[ $key ] = $key;
@@ -105,7 +118,9 @@ final class Settings {
 	/**
 	 * Register the configured keys as term meta so Term Meta Transfer lists them.
 	 *
-	 * Hooked from the Premium bootstrap, and re-checks Pro access.
+	 * Hooked from the Premium bootstrap, and re-checks Pro access. There is no
+	 * sanitize_callback on purpose: it would run on every write to the key, including
+	 * the theme or plugin that owns it. Imports sanitize their own values.
 	 */
 	public static function register_custom_meta_keys(): void {
 		if ( ! self::can_use_pro_setting( self::ADVANCED_IMPORT_FEATURE ) ) {
@@ -124,10 +139,9 @@ final class Settings {
 					$taxonomy,
 					$key,
 					array(
-						'type'              => 'string',
-						'single'            => true,
-						'sanitize_callback' => 'sanitize_text_field',
-						'show_in_rest'      => false,
+						'type'         => 'string',
+						'single'       => true,
+						'show_in_rest' => false,
 					)
 				);
 			}
@@ -289,7 +303,8 @@ final class Settings {
 			__( 'Admin notices', 'taxonomy-csv-import-export' ),
 			array( __CLASS__, 'render_notices_field' ),
 			self::PAGE,
-			'taxocsie_admin_interface'
+			'taxocsie_admin_interface',
+			array( 'labelled' => true )
 		);
 
 		add_settings_section(
@@ -304,7 +319,8 @@ final class Settings {
 			__( 'Custom term links', 'taxonomy-csv-import-export' ),
 			array( __CLASS__, 'render_custom_links_field' ),
 			self::PAGE,
-			'taxocsie_term_links'
+			'taxocsie_term_links',
+			array( 'labelled' => true )
 		);
 
 		add_settings_field(
@@ -312,7 +328,8 @@ final class Settings {
 			__( 'Term icons', 'taxonomy-csv-import-export' ),
 			array( __CLASS__, 'render_term_icons_field' ),
 			self::PAGE,
-			'taxocsie_term_links'
+			'taxocsie_term_links',
+			array( 'labelled' => true )
 		);
 
 		if ( self::can_use_pro_setting( 'taxonomy_ordering' ) ) {
@@ -322,8 +339,8 @@ final class Settings {
 				array( __CLASS__, 'render_term_ordering_section' ),
 				self::PAGE
 			);
-			add_settings_field( 'term_order_admin_sort', __( 'Admin sort', 'taxonomy-csv-import-export' ), array( __CLASS__, 'render_term_order_admin_sort_field' ), self::PAGE, 'taxocsie_term_ordering' );
-			add_settings_field( 'term_order_admin_only', __( 'Who can order', 'taxonomy-csv-import-export' ), array( __CLASS__, 'render_term_order_admin_only_field' ), self::PAGE, 'taxocsie_term_ordering' );
+			add_settings_field( 'term_order_admin_sort', __( 'Admin sort', 'taxonomy-csv-import-export' ), array( __CLASS__, 'render_term_order_admin_sort_field' ), self::PAGE, 'taxocsie_term_ordering', array( 'labelled' => true ) );
+			add_settings_field( 'term_order_admin_only', __( 'Who can order', 'taxonomy-csv-import-export' ), array( __CLASS__, 'render_term_order_admin_only_field' ), self::PAGE, 'taxocsie_term_ordering', array( 'labelled' => true ) );
 			add_settings_field( 'term_order_hidden_post_types', __( 'Hide for post types', 'taxonomy-csv-import-export' ), array( __CLASS__, 'render_term_order_hidden_field' ), self::PAGE, 'taxocsie_term_ordering' );
 		}
 
@@ -386,35 +403,8 @@ final class Settings {
 		);
 	}
 
-	/**
-	 * Icon and badge for each settings category.
-	 *
-	 * @return array<string,array{icon:string,pro:bool}>
-	 */
-	private static function category_meta(): array {
-		return array(
-			'taxocsie_import_safety'   => array(
-				'icon' => 'dashicons-upload',
-				'pro'  => true,
-			),
-			'taxocsie_admin_interface' => array(
-				'icon' => 'dashicons-admin-appearance',
-				'pro'  => false,
-			),
-			'taxocsie_term_links'      => array(
-				'icon' => 'dashicons-admin-links',
-				'pro'  => false,
-			),
-			'taxocsie_remote_sync'     => array(
-				'icon' => 'dashicons-update',
-				'pro'  => true,
-			),
-			'taxocsie_term_ordering'   => array(
-				'icon' => 'dashicons-sort',
-				'pro'  => true,
-			),
-		);
-	}
+	/** Settings categories that belong to Pro. */
+	private const PRO_SECTIONS = array( 'taxocsie_import_safety', 'taxocsie_remote_sync', 'taxocsie_term_ordering' );
 
 	/**
 	 * Render the feature settings form: one card per category.
@@ -427,141 +417,138 @@ final class Settings {
 
 		$sections = isset( $wp_settings_sections[ self::PAGE ] ) ? (array) $wp_settings_sections[ self::PAGE ] : array();
 		$fields   = isset( $wp_settings_fields[ self::PAGE ] ) ? (array) $wp_settings_fields[ self::PAGE ] : array();
-		$meta     = self::category_meta();
-		?>
-		<div class="taxocsie-settings">
-			<header class="taxocsie-settings__header">
-				<span class="taxocsie-settings__header-icon dashicons dashicons-admin-settings" aria-hidden="true"></span>
-				<div>
-					<h2><?php esc_html_e( 'Feature settings', 'taxonomy-csv-import-export' ); ?></h2>
-					<p><?php esc_html_e( 'Configure available WP Taxonomy Manager features and the admin experience.', 'taxonomy-csv-import-export' ); ?></p>
-				</div>
-			</header>
-			<?php settings_errors(); ?>
-			<form action="options.php" method="post" class="taxocsie-settings__form">
-				<?php settings_fields( self::OPTION_GROUP ); ?>
-				<div class="taxocsie-settings__grid">
-					<?php foreach ( $sections as $section ) : ?>
-						<?php
-						$section_id = (string) $section['id'];
-						$info       = $meta[ $section_id ] ?? array(
-							'icon' => 'dashicons-admin-generic',
-							'pro'  => false,
+		AdminPage::header(
+			array(
+				'title'       => __( 'Settings', 'taxonomy-csv-import-export' ),
+				'description' => __( 'Limits, admin interface and term links.', 'taxonomy-csv-import-export' ),
+				'tabs'        => array_map(
+					static function ( $section ): array {
+						return array(
+							'label' => (string) $section['title'],
+							'url'   => '#' . $section['id'],
 						);
-						$intro      = '';
+					},
+					array_values( $sections )
+				),
+			)
+		);
+		settings_errors();
+		?>
+		<form action="options.php" method="post" id="taxocsie-settings-form">
+			<?php settings_fields( self::OPTION_GROUP ); ?>
+			<?php foreach ( $sections as $section ) : ?>
+				<?php $section_id = (string) $section['id']; ?>
+				<section class="taxocsie-ui-card taxocsie-ui-stack taxocsie-settings-card" id="<?php echo esc_attr( $section_id ); ?>" aria-labelledby="<?php echo esc_attr( $section_id ); ?>-title">
+					<div class="taxocsie-settings-card__head">
+						<h2 id="<?php echo esc_attr( $section_id ); ?>-title">
+							<?php echo esc_html( (string) $section['title'] ); ?>
+							<?php if ( in_array( $section_id, self::PRO_SECTIONS, true ) ) : ?>
+								<span class="taxocsie-action-pro"><?php esc_html_e( 'PRO', 'taxonomy-csv-import-export' ); ?></span>
+							<?php endif; ?>
+						</h2>
+						<?php
 						if ( ! empty( $section['callback'] ) ) {
-							ob_start();
 							call_user_func( $section['callback'], $section );
-							$intro = (string) ob_get_clean();
 						}
 						?>
-						<section class="taxocsie-settings-card" id="<?php echo esc_attr( $section_id ); ?>" aria-labelledby="<?php echo esc_attr( $section_id ); ?>-title">
-							<header class="taxocsie-settings-card__head">
-								<span class="taxocsie-settings-card__icon" aria-hidden="true"><span class="dashicons <?php echo esc_attr( $info['icon'] ); ?>"></span></span>
-								<div class="taxocsie-settings-card__heading">
-									<h3 id="<?php echo esc_attr( $section_id ); ?>-title">
-										<?php echo esc_html( (string) $section['title'] ); ?>
-										<?php if ( $info['pro'] ) : ?>
-											<span class="taxocsie-settings-pro">PRO</span>
-										<?php endif; ?>
-									</h3>
-									<?php echo wp_kses_post( $intro ); ?>
-								</div>
-							</header>
-							<div class="taxocsie-settings-card__body">
-								<?php foreach ( (array) ( $fields[ $section_id ] ?? array() ) as $field ) : ?>
-									<?php $label_for = isset( $field['args']['label_for'] ) ? (string) $field['args']['label_for'] : ''; ?>
-									<div class="taxocsie-settings-row">
-										<div class="taxocsie-settings-row__title">
-											<?php if ( '' !== $label_for ) : ?>
-												<label for="<?php echo esc_attr( $label_for ); ?>"><?php echo esc_html( (string) $field['title'] ); ?></label>
-											<?php else : ?>
-												<span><?php echo esc_html( (string) $field['title'] ); ?></span>
-											<?php endif; ?>
-										</div>
-										<div class="taxocsie-settings-row__control">
-											<?php call_user_func( $field['callback'], (array) $field['args'] ); ?>
-										</div>
-									</div>
-								<?php endforeach; ?>
+					</div>
+					<div class="taxocsie-settings-card__fields">
+						<?php foreach ( (array) ( $fields[ $section_id ] ?? array() ) as $field ) : ?>
+							<?php $label_for = isset( $field['args']['label_for'] ) ? (string) $field['args']['label_for'] : ''; ?>
+							<div class="taxocsie-settings-row<?php echo '' !== $label_for ? ' taxocsie-ui-field' : ''; ?>">
+								<?php if ( '' !== $label_for ) : ?>
+									<label for="<?php echo esc_attr( $label_for ); ?>"><?php echo esc_html( (string) $field['title'] ); ?></label>
+								<?php elseif ( empty( $field['args']['labelled'] ) ) : ?>
+									<strong class="taxocsie-settings-row__title"><?php echo esc_html( (string) $field['title'] ); ?></strong>
+								<?php endif; ?>
+								<?php call_user_func( $field['callback'], (array) $field['args'] ); ?>
 							</div>
-						</section>
-					<?php endforeach; ?>
-				</div>
-				<div class="taxocsie-settings__footer">
-					<?php submit_button( __( 'Save feature settings', 'taxonomy-csv-import-export' ), 'primary', 'submit', false ); ?>
-				</div>
-			</form>
+						<?php endforeach; ?>
+					</div>
+				</section>
+			<?php endforeach; ?>
+		</form>
+		<div class="taxocsie-ui-bar">
+			<span class="taxocsie-ui-bar__note"><?php esc_html_e( 'Changes apply after saving.', 'taxonomy-csv-import-export' ); ?></span>
+			<button type="submit" form="taxocsie-settings-form" class="button button-primary"><?php esc_html_e( 'Save feature settings', 'taxonomy-csv-import-export' ); ?></button>
 		</div>
+		<?php
+	}
+
+	/**
+	 * Print a tick box with a bold label and a hint.
+	 *
+	 * @param string $key     Option key.
+	 * @param string $label   Visible label.
+	 * @param string $hint    Help text.
+	 * @param bool   $checked Whether it is on.
+	 */
+	private static function render_option( string $key, string $label, string $hint, bool $checked ): void {
+		?>
+		<label class="taxocsie-ui-option">
+			<input type="checkbox" name="<?php echo esc_attr( self::OPTION_NAME . '[' . $key . ']' ); ?>" value="1" <?php checked( $checked ); ?>>
+			<span>
+				<strong><?php echo esc_html( $label ); ?></strong>
+				<small class="taxocsie-ui-hint"><?php echo esc_html( $hint ); ?></small>
+			</span>
+		</label>
 		<?php
 	}
 
 	/** Render import settings description. */
 	public static function render_import_section(): void {
-		echo '<p>' . esc_html__( 'Set server-side limits for the Premium dry-run analyzer. Larger limits require more memory and processing time.', 'taxonomy-csv-import-export' ) . '</p>';
+		echo '<p class="taxocsie-ui-hint">' . esc_html__( 'Set server-side limits for the Premium dry-run analyzer. Larger limits require more memory and processing time.', 'taxonomy-csv-import-export' ) . '</p>';
 	}
 
 	/** Render interface settings description. */
 	public static function render_interface_section(): void {
-		echo '<p>' . esc_html__( 'Choose how WP Taxonomy Manager pages behave inside WordPress admin.', 'taxonomy-csv-import-export' ) . '</p>';
+		echo '<p class="taxocsie-ui-hint">' . esc_html__( 'Choose how WP Taxonomy Manager pages behave inside WordPress admin.', 'taxonomy-csv-import-export' ) . '</p>';
 	}
 
 	/** Render term link settings description. */
 	public static function render_term_links_section(): void {
-		echo '<p>' . esc_html__( 'Control how links to your term archive pages are generated.', 'taxonomy-csv-import-export' ) . '</p>';
+		echo '<p class="taxocsie-ui-hint">' . esc_html__( 'Control how links to your term archive pages are generated.', 'taxonomy-csv-import-export' ) . '</p>';
 	}
 
 	/** Render term ordering settings description. */
 	public static function render_term_ordering_section(): void {
-		echo '<p>' . esc_html__( 'Control where custom term order applies and who can change it. Polylang, WooCommerce attribute and Co-Authors Plus taxonomies are always left alone.', 'taxonomy-csv-import-export' ) . '</p>';
+		echo '<p class="taxocsie-ui-hint">' . esc_html__( 'Control where custom term order applies and who can change it. Polylang, WooCommerce attribute and Co-Authors Plus taxonomies are always left alone.', 'taxonomy-csv-import-export' ) . '</p>';
 	}
 
 	/** Render the admin sort toggle. */
 	public static function render_term_order_admin_sort_field(): void {
-		?>
-		<label class="taxocsie-switch">
-			<span class="taxocsie-switch__text"><?php esc_html_e( 'Show custom order in WordPress admin term lists', 'taxonomy-csv-import-export' ); ?></span>
-			<input class="taxocsie-switch__input" type="checkbox" name="<?php echo esc_attr( self::OPTION_NAME ); ?>[term_order_admin_sort]" value="1" <?php checked( self::term_order_admin_sort_enabled() ); ?>>
-			<span class="taxocsie-switch__track" aria-hidden="true"></span>
-		</label>
-		<p class="description"><?php esc_html_e( 'Applies only to taxonomies where you enabled the custom order, and only when no column sort is chosen.', 'taxonomy-csv-import-export' ); ?></p>
-		<?php
+		self::render_option( 'term_order_admin_sort', __( 'Show custom order in WordPress admin term lists', 'taxonomy-csv-import-export' ), __( 'Applies only to taxonomies where you enabled the custom order, and only when no column sort is chosen.', 'taxonomy-csv-import-export' ), self::term_order_admin_sort_enabled() );
 	}
 
 	/** Render the administrator-only toggle. */
 	public static function render_term_order_admin_only_field(): void {
-		?>
-		<label class="taxocsie-switch">
-			<span class="taxocsie-switch__text"><?php esc_html_e( 'Only administrators can order terms', 'taxonomy-csv-import-export' ); ?></span>
-			<input class="taxocsie-switch__input" type="checkbox" name="<?php echo esc_attr( self::OPTION_NAME ); ?>[term_order_admin_only]" value="1" <?php checked( self::term_order_requires_admin() ); ?>>
-			<span class="taxocsie-switch__track" aria-hidden="true"></span>
-		</label>
-		<p class="description"><?php esc_html_e( 'Off: anyone who can manage the taxonomy\'s terms can order them.', 'taxonomy-csv-import-export' ); ?></p>
-		<?php
+		self::render_option( 'term_order_admin_only', __( 'Only administrators can order terms', 'taxonomy-csv-import-export' ), __( 'Off: anyone who can manage the taxonomy\'s terms can order them.', 'taxonomy-csv-import-export' ), self::term_order_requires_admin() );
 	}
 
 	/** Render the per-post-type hide checkboxes. */
 	public static function render_term_order_hidden_field(): void {
 		$hidden = self::term_order_hidden_post_types();
+		echo '<div class="taxocsie-settings-choices">';
 		foreach ( get_post_types( array( 'show_ui' => true ), 'objects' ) as $post_type ) {
 			if ( ! get_object_taxonomies( $post_type->name ) ) {
 				continue;
 			}
 			?>
-			<label style="display:block;margin-bottom:4px;">
+			<label>
 				<input type="checkbox" name="<?php echo esc_attr( self::OPTION_NAME ); ?>[term_order_hidden_post_types][]" value="<?php echo esc_attr( $post_type->name ); ?>" <?php checked( in_array( $post_type->name, $hidden, true ) ); ?>>
 				<?php echo esc_html( $post_type->label ); ?>
 			</label>
 			<?php
 		}
 		?>
-		<p class="description"><?php esc_html_e( 'Checked post types no longer list their taxonomies on the Taxonomy Order screen. A taxonomy shared with a visible post type stays listed.', 'taxonomy-csv-import-export' ); ?></p>
+		</div>
+		<p class="taxocsie-ui-hint"><?php esc_html_e( 'Checked post types no longer list their taxonomies on the Taxonomy Order screen. A taxonomy shared with a visible post type stays listed.', 'taxonomy-csv-import-export' ); ?></p>
 		<?php
 	}
 
 	/** Render remote sync settings description. */
 	public static function render_remote_sync_section(): void {
-		echo '<p>' . esc_html__( 'Control how much recent sync activity is kept for the Pro Remote CSV Sync add-on.', 'taxonomy-csv-import-export' ) . '</p>';
+		echo '<p class="taxocsie-ui-hint">' . esc_html__( 'Control how much recent sync activity is kept for the Pro Remote CSV Sync add-on.', 'taxonomy-csv-import-export' ) . '</p>';
 	}
 
 	/** Render the number of recent remote sync runs to keep. */
@@ -572,7 +559,7 @@ final class Settings {
 			<input id="taxocsie-setting-remote-sync-history" type="number" min="10" max="100" step="1" name="<?php echo esc_attr( self::OPTION_NAME ); ?>[remote_sync_history_limit]" value="<?php echo esc_attr( (string) $value ); ?>">
 			<span class="taxocsie-input-group__unit"><?php esc_html_e( 'runs', 'taxonomy-csv-import-export' ); ?></span>
 		</span>
-		<p class="description"><?php esc_html_e( 'Keep the latest 10–100 run results (default: 30). A new limit takes effect on the next sync run.', 'taxonomy-csv-import-export' ); ?></p>
+		<p class="taxocsie-ui-hint"><?php esc_html_e( 'Keep the latest 10–100 run results (default: 30). A new limit takes effect on the next sync run.', 'taxonomy-csv-import-export' ); ?></p>
 		<?php
 	}
 
@@ -584,7 +571,7 @@ final class Settings {
 			<input id="taxocsie-setting-dry-run-max-file-size" type="number" min="1" max="100" step="1" name="<?php echo esc_attr( self::OPTION_NAME ); ?>[dry_run_max_file_size_mb]" value="<?php echo esc_attr( (string) $value ); ?>">
 			<span class="taxocsie-input-group__unit"><?php esc_html_e( 'MB', 'taxonomy-csv-import-export' ); ?></span>
 		</span>
-		<p class="description"><?php esc_html_e( 'Allowed range: 1–100 MB. The web server upload limit may be lower.', 'taxonomy-csv-import-export' ); ?></p>
+		<p class="taxocsie-ui-hint"><?php esc_html_e( 'Allowed range: 1–100 MB. The web server upload limit may be lower.', 'taxonomy-csv-import-export' ); ?></p>
 		<?php
 	}
 
@@ -596,7 +583,7 @@ final class Settings {
 			<input id="taxocsie-setting-dry-run-max-rows" type="number" min="100" max="50000" step="100" name="<?php echo esc_attr( self::OPTION_NAME ); ?>[dry_run_max_rows]" value="<?php echo esc_attr( (string) $value ); ?>">
 			<span class="taxocsie-input-group__unit"><?php esc_html_e( 'rows', 'taxonomy-csv-import-export' ); ?></span>
 		</span>
-		<p class="description"><?php esc_html_e( 'Allowed range: 100–50,000 CSV data rows.', 'taxonomy-csv-import-export' ); ?></p>
+		<p class="taxocsie-ui-hint"><?php esc_html_e( 'Allowed range: 100–50,000 CSV data rows.', 'taxonomy-csv-import-export' ); ?></p>
 		<?php
 	}
 
@@ -604,48 +591,24 @@ final class Settings {
 	public static function render_custom_meta_keys_field(): void {
 		$value = implode( "\n", self::custom_meta_keys() );
 		?>
-		<textarea id="taxocsie-setting-custom-meta-keys" class="code" rows="3" cols="30" style="width:100%;max-width:22em;" name="<?php echo esc_attr( self::OPTION_NAME ); ?>[custom_meta_keys]" placeholder="voxel_icon"><?php echo esc_textarea( $value ); ?></textarea>
-		<p class="description"><?php esc_html_e( 'One key per line, up to 20 (for example voxel_icon). Keys starting with _ or taxocsie_ are ignored. Empty CSV cells never erase an existing value.', 'taxonomy-csv-import-export' ); ?></p>
+		<textarea id="taxocsie-setting-custom-meta-keys" class="code" rows="3" name="<?php echo esc_attr( self::OPTION_NAME ); ?>[custom_meta_keys]" placeholder="voxel_icon"><?php echo esc_textarea( $value ); ?></textarea>
+		<p class="taxocsie-ui-hint"><?php esc_html_e( 'One key per line, up to 20 (for example voxel_icon). Keys starting with _ or taxocsie_, and names of built-in CSV columns such as name, icon or count, are ignored. Empty CSV cells never erase an existing value.', 'taxonomy-csv-import-export' ); ?></p>
 		<?php
 	}
 
 	/** Render notice suppression field. */
 	public static function render_notices_field(): void {
-		$checked = self::should_hide_third_party_notices();
-		?>
-		<label class="taxocsie-switch">
-			<span class="taxocsie-switch__text"><?php esc_html_e( 'Hide third-party notices on WP Taxonomy Manager pages', 'taxonomy-csv-import-export' ); ?></span>
-			<input class="taxocsie-switch__input" type="checkbox" name="<?php echo esc_attr( self::OPTION_NAME ); ?>[hide_third_party_notices]" value="1" <?php checked( $checked ); ?>>
-			<span class="taxocsie-switch__track" aria-hidden="true"></span>
-		</label>
-		<p class="description"><?php esc_html_e( 'Notices remain visible everywhere else in WordPress admin.', 'taxonomy-csv-import-export' ); ?></p>
-		<?php
+		self::render_option( 'hide_third_party_notices', __( 'Hide third-party notices on WP Taxonomy Manager pages', 'taxonomy-csv-import-export' ), __( 'Notices remain visible everywhere else in WordPress admin.', 'taxonomy-csv-import-export' ), self::should_hide_third_party_notices() );
 	}
 
 	/** Render the custom taxonomy term link toggle. */
 	public static function render_custom_links_field(): void {
-		$checked = self::custom_term_links_enabled();
-		?>
-		<label class="taxocsie-switch">
-			<span class="taxocsie-switch__text"><?php esc_html_e( 'Use each term\'s custom URL when WordPress generates its term link', 'taxonomy-csv-import-export' ); ?></span>
-			<input class="taxocsie-switch__input" type="checkbox" name="<?php echo esc_attr( self::OPTION_NAME ); ?>[enable_custom_term_links]" value="1" <?php checked( $checked ); ?>>
-			<span class="taxocsie-switch__track" aria-hidden="true"></span>
-		</label>
-		<p class="description"><?php esc_html_e( 'Turning this off preserves saved URLs but restores normal taxonomy archive links.', 'taxonomy-csv-import-export' ); ?></p>
-		<?php
+		self::render_option( 'enable_custom_term_links', __( 'Use each term\'s custom URL when WordPress generates its term link', 'taxonomy-csv-import-export' ), __( 'Turning this off preserves saved URLs but restores normal taxonomy archive links.', 'taxonomy-csv-import-export' ), self::custom_term_links_enabled() );
 	}
 
 	/** Render the front-end term icon toggle. */
 	public static function render_term_icons_field(): void {
-		$checked = self::term_icons_frontend_enabled();
-		?>
-		<label class="taxocsie-switch">
-			<span class="taxocsie-switch__text"><?php esc_html_e( 'Show each term\'s icon in front of its name where a post lists its terms and in category lists and tag clouds such as the Categories and Tag Cloud widgets', 'taxonomy-csv-import-export' ); ?></span>
-			<input class="taxocsie-switch__input" type="checkbox" name="<?php echo esc_attr( self::OPTION_NAME ); ?>[show_term_icons_frontend]" value="1" <?php checked( $checked ); ?>>
-			<span class="taxocsie-switch__track" aria-hidden="true"></span>
-		</label>
-		<p class="description"><?php esc_html_e( 'Off by default. You can also place an icon anywhere with the [taxocsie_term_icon] shortcode, for example [taxocsie_term_icon taxonomy="category" term="news"].', 'taxonomy-csv-import-export' ); ?></p>
-		<?php
+		self::render_option( 'show_term_icons_frontend', __( 'Show each term\'s icon in front of its name where a post lists its terms and in category lists and tag clouds such as the Categories and Tag Cloud widgets', 'taxonomy-csv-import-export' ), __( 'Off by default. You can also place an icon anywhere with the [taxocsie_term_icon] shortcode, for example [taxocsie_term_icon taxonomy="category" term="news"].', 'taxonomy-csv-import-export' ), self::term_icons_frontend_enabled() );
 	}
 
 	/** Apply the configured dry-run file-size limit. */

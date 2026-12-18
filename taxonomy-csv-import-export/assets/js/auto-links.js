@@ -282,7 +282,7 @@
 	'use strict';
 
 	var wrap = document.querySelector( '.taxocsie-al' );
-	if ( ! wrap || ! document.querySelector( '.taxocsie-flow' ) ) {
+	if ( ! wrap ) {
 		return;
 	}
 
@@ -302,7 +302,7 @@
 	} );
 
 	wrap.addEventListener( 'click', function ( event ) {
-		var link = event.target.closest ? event.target.closest( '.taxocsie-flow a, .taxocsie-flow-foot a' ) : null;
+		var link = event.target.closest ? event.target.closest( '.taxocsie-page-header__tab, .taxocsie-al__set, .taxocsie-ui-bar a' ) : null;
 		if ( link && dirty && ! window.confirm( message ) ) {
 			event.preventDefault();
 		}
